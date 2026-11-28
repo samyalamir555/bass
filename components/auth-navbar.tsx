@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { Check, Globe2, Heart, Moon, Sun, UserRound, Menu, X } from 'lucide-react'
 import type { SiteLanguage } from '@/lib/language'
 
@@ -38,7 +37,7 @@ export default function AuthNavbar({ initialTheme, initialLanguage, mode }: Auth
 
   return (
     <header className="topbar auth-topbar">
-      <Link className="brand" href="/" aria-label="بصيرة - الصفحة الرئيسية"><span className="brand-word">بصيرة</span><Image className="brand-icon" src="/basseera-quran-mark.png" width={36} height={36} alt="" aria-hidden="true" priority /></Link>
+      <Link className="brand" href="/" aria-label="بصيرة - الصفحة الرئيسية"><span className="brand-word">بصيرة</span></Link>
       <button className="mobile-menu icon-button" aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
       <nav className={`nav-links ${menuOpen ? 'nav-open' : ''}`} aria-label="القائمة الرئيسية">
         <Link href="/#home" onClick={() => setMenuOpen(false)}>الصفحة الرئيسية</Link>

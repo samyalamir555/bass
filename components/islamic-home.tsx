@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { authClient, useSession } from '@/lib/auth-client'
 import type { SiteLanguage } from '@/lib/language'
@@ -315,7 +314,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
   return (
     <main className="site-shell">
       <header className="topbar">
-        <a className="brand" href="#home" aria-label="بصيرة - الصفحة الرئيسية"><span className="brand-word">بصيرة</span><Image className="brand-icon" src="/basseera-quran-mark.png" width={36} height={36} alt="" aria-hidden="true" priority /></a>
+        <a className="brand" href="#home" aria-label="بصيرة - الصفحة الرئيسية"><span className="brand-word">بصيرة</span></a>
         <button className="mobile-menu icon-button" aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <nav className={`nav-links ${menuOpen ? 'nav-open' : ''}`} aria-label="القائمة الرئيسية" dir={language === 'ar' ? 'rtl' : 'ltr'}>
           <a href="#home" onClick={() => setMenuOpen(false)}>{copy.home}</a>
@@ -413,7 +412,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
 
       <section className="section contact-section" id="contact"><SectionTitle icon="contact" title="تواصل معنا" subtitle="اكتب رسالتك أو اقتراحك" /><div className="contact-wrap"><div className="contact-intro"><MessageCircle size={28} /><h3>يسعدنا سماع رأيك</h3><p>يُحفظ اقتراحك في قاعدة البيانات، ويمكنك بعد ذلك مشاركته عبر واتساب.</p><span>نراجع ملاحظاتكم لتحسين المحتوى والتجربة.</span></div><form className="contact-form" onSubmit={submitSuggestion}><label>نوع الرسالة<select value={category} onChange={event => setCategory(event.target.value)}>{categoriesList.map(value => <option key={value}>{value}</option>)}</select></label><label>رسالتك<textarea value={message} onChange={event => { setMessage(event.target.value); setWhatsappShareUrl('') }} required minLength={5} maxLength={2000} placeholder="اكتب اقتراحك أو ملاحظتك هنا..." /></label><div className="form-bottom"><span>{message.length} / 2000 حرف</span><button className="button button-gold" type="submit" disabled={sending || message.trim().length < 5}>{sending ? 'جارٍ الحفظ...' : 'إرسال عبر واتساب'} <Send size={16} /></button></div><span className="form-note">بإرسال الرسالة، تُحفظ في قاعدة بيانات بصيرة وتُفتح مشاركة واتساب.</span>{whatsappShareUrl && <a className="whatsapp-share-link" href={whatsappShareUrl} target="_blank" rel="noopener noreferrer">فتح مشاركة واتساب</a>}</form></div></section>
 
-      <footer className="footer" id="about"><a href="#home" className="brand"><span className="brand-word">بصيرة</span><Image className="brand-icon" src="/basseera-quran-mark.png" width={30} height={30} alt="" aria-hidden="true" /></a><p>منصة للمحتوى الإسلامي الموثوق · نفع الله بها</p><div className="footer-links">{categories.slice(0, 6).map(item => <a href={item.href} key={item.title}>{item.title}</a>)}</div><span className="copyright">© 2026 منصة بصيرة · جميع الحقوق محفوظة</span></footer>
+      <footer className="footer" id="about"><a href="#home" className="brand"><span className="brand-word">بصيرة</span></a><p>منصة للمحتوى الإسلامي الموثوق · نفع الله بها</p><div className="footer-links">{categories.slice(0, 6).map(item => <a href={item.href} key={item.title}>{item.title}</a>)}</div><span className="copyright">© 2026 منصة بصيرة · جميع الحقوق محفوظة</span></footer>
       <a className="back-top" href="#home" aria-label="العودة إلى الأعلى"><ArrowUp size={21} /></a>
       {toast && <div className="toast" role="status"><Check size={16} />{toast}</div>}
     </main>
