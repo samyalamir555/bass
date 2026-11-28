@@ -216,7 +216,6 @@ html[data-theme='dark'] .hero-search > button { background: var(--gold); color: 
 .prayer-section { --section-icon: var(--icon-blue); }
 .qibla-section { --section-icon: var(--icon-teal); }
 .stories-section { --section-icon: var(--icon-orange); }
-.seerah-section { --section-icon: var(--icon-pink); }
 .library-section { --section-icon: var(--icon-blue); }
 .scholars-section { --section-icon: var(--icon-purple); }
 .duas-section { --section-icon: var(--icon-red); }
@@ -239,7 +238,6 @@ html[data-theme='dark'] .hero-search > button { background: var(--gold); color: 
 .category-icon > svg, .section-symbol > svg, .prayer-icon > svg { color: currentColor; }
 .icon-quran { color: var(--icon-green); }
 .icon-adhkar { color: var(--icon-purple); }
-.icon-seerah { color: var(--icon-pink); }
 .icon-prayer, .icon-library { color: var(--icon-blue); }
 .icon-stories { color: var(--icon-orange); }
 .icon-tasbeeh, .icon-qibla { color: var(--icon-teal); }
@@ -250,7 +248,6 @@ html[data-theme='dark'] .hero-search > button { background: var(--gold); color: 
 .icon-blue { color: var(--icon-blue); }
 .icon-orange { color: var(--icon-orange); }
 .icon-red { color: var(--icon-red); }
-.icon-pink { color: var(--icon-pink); }
 .icon-teal { color: var(--icon-teal); }
 .icon-gold { color: var(--icon-gold); }
 .section-symbol { color: var(--section-icon, var(--icon-blue)); }
@@ -351,24 +348,6 @@ html[data-theme='dark'] .hero-search > button { background: var(--gold); color: 
 .story-card h3 small { display: block; color: var(--text-muted); font-family: 'Noto Sans Arabic', sans-serif; font-size: 11px; font-weight: 400; }
 .story-card > p { margin: 12px 0; color: var(--text-muted); font-size: 12px; }
 .story-card .card-footer { border: 0; }
-.seerah-banner { max-width: 950px; margin: 0 auto 36px; padding: 25px; border: 1px solid var(--green-border); border-radius: 20px; background: var(--card-surface); text-align: center; }
-.seerah-banner > svg { color: var(--section-icon, var(--icon-pink)); }
-.seerah-banner h3 { margin: 5px 0; font-family: 'Amiri', serif; font-size: 30px; }
-.seerah-banner p { margin: 0; color: var(--text-muted); font-size: 12px; }
-.stat-row { display: flex; justify-content: center; margin-top: 20px; }
-.stat-row span { display: flex; min-width: 105px; flex-direction: column; padding: 0 20px; border-left: 1px solid var(--green-border); }
-.stat-row span:last-child { border: 0; }
-.stat-row strong { color: var(--gold); font-size: 21px; }
-.stat-row small { color: var(--text-muted); font-size: 10px; }
-.timeline { position: relative; max-width: 840px; margin: auto; }
-.timeline::before { position: absolute; top: 0; bottom: 0; right: 50%; width: 1px; background: color-mix(in srgb, var(--green-border) 70%, transparent); content: ''; }
-.timeline-item { position: relative; display: flex; width: 50%; justify-content: flex-start; padding: 0 30px 24px 0; }
-.timeline-item.timeline-left { margin-right: 50%; justify-content: flex-end; padding: 0 0 24px 30px; }
-.timeline-dot { position: absolute; z-index: 1; top: 19px; left: -14px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--gold); border-radius: 50%; background: var(--background); color: var(--gold); font-size: 10px; }
-.timeline-left .timeline-dot { right: -14px; left: auto; }
-.timeline-card { width: 100%; padding: 16px; border: 1px solid var(--green-border); border-radius: 16px; background: var(--card-surface); }
-.timeline-card h3 { margin: 9px 0 4px; font-family: 'Amiri', serif; font-size: 21px; }
-.timeline-card p { margin: 0; color: var(--text-muted); font-size: 11px; }
 
 .book-grid { display: grid; max-width: 1050px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: auto; }
 .book-card { position: relative; display: flex; min-height: 174px; align-items: flex-start; gap: 14px; padding: 20px; border: 1px solid var(--green-border); border-radius: 18px; background: var(--card-surface); transition: .2s; }

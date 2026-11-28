@@ -12,7 +12,7 @@ import {
   ArrowLeft, ArrowUp, BookOpen, Bookmark, Check, ChevronDown, CloudSun, Compass, Copy,
   CircleDot, CirclePlus, Globe2, HandHeart, Heart, Landmark, Library, LogIn, MapPin,
   Menu, MessageCircle, Mic2, Moon, Play, Search, Send, Sparkles, Sun, Sunrise,
-  ScrollText, Star, Sunset, UserRound, X,
+  Star, Sunset, UserRound, X,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -43,11 +43,11 @@ const normalizeSearch = (value: string) => value.normalize('NFKD').replace(/[\u0
 
 const categoryIcons: Record<string, LucideIcon> = {
   quran: BookOpen, adhkar: Moon, prayer: Landmark, duas: HandHeart, tasbeeh: CircleDot,
-  stories: Star, seerah: ScrollText, qibla: Compass, library: Library, podcasts: Mic2, contact: MessageCircle,
+  stories: Star, qibla: Compass, library: Library, podcasts: Mic2, contact: MessageCircle,
 }
 const sectionIcons: Record<string, LucideIcon> = {
   categories: Compass, quran: BookOpen, adhkar: Moon, prayer: Landmark, qibla: Compass,
-  tasbeeh: CircleDot, stories: Star, seerah: ScrollText, library: Library, scholars: BookOpen,
+  tasbeeh: CircleDot, stories: Star, library: Library, scholars: BookOpen,
   duas: HandHeart, podcasts: Mic2, favorites: Heart, contact: MessageCircle,
 }
 const categorySymbols: Partial<Record<string, RamadanSymbolName>> = {
@@ -66,7 +66,6 @@ const categories = [
   { icon: 'duas', title: 'الأدعية', subtitle: 'أدعية مأثورة من القرآن والسنة', href: '#duas' },
   { icon: 'tasbeeh', title: 'السبحة الإلكترونية', subtitle: 'عداد تسبيح بواجهة هادئة', href: '#tasbeeh' },
   { icon: 'stories', title: 'قصص الأنبياء', subtitle: 'كما وردت في القرآن الكريم', href: '#stories' },
-  { icon: 'seerah', title: 'السيرة النبوية', subtitle: 'محطات من حياة النبي ﷺ', href: '#seerah' },
   { icon: 'qibla', title: 'اتجاه القبلة', subtitle: 'حدد اتجاه القبلة بدقة', href: '#qibla' },
   { icon: 'library', title: 'الكتب والمؤلفون', subtitle: 'أمهات كتب التراث', href: '#library' },
   { icon: 'podcasts', title: 'البودكاست الإسلامي', subtitle: 'حلقات صوتية متنوعة', href: '#podcasts' },
@@ -80,13 +79,6 @@ const stories = [
   { name: 'يوسف', title: 'الصديق', text: 'قصة الصبر والعفة والعفو، كما قصّها القرآن في سورة يوسف.', ref: 'سورة يوسف' },
   { name: 'محمد ﷺ', title: 'خاتم الأنبياء', text: 'رحمة للعالمين، أرسله الله بالهدى ودين الحق.', ref: 'الأحزاب: 40' },
 ]
-const seerahEvents = [
-  { date: 'عام الفيل · 570م', title: 'المولد الشريف', text: 'وُلد النبي ﷺ في مكة المكرمة، ونشأ في رعاية جده عبد المطلب ثم عمه أبي طالب.' },
-  { date: '610م', title: 'نزول الوحي', text: 'نزل جبريل عليه السلام بأول آيات سورة العلق: «اقرأ باسم ربك الذي خلق».' },
-  { date: '622م', title: 'الهجرة إلى المدينة', text: 'هاجر النبي ﷺ مع أبي بكر الصديق إلى المدينة المنورة، وبدأ التأريخ الهجري.' },
-  { date: '630م', title: 'فتح مكة', text: 'دخل النبي ﷺ مكة فاتحًا وعفا عن أهلها، وقال: «اذهبوا فأنتم الطلقاء».' },
-  { date: '632م', title: 'حجة الوداع والوفاة', text: 'أدى النبي ﷺ حجته الأخيرة وألقى خطبة الوداع، ثم انتقل إلى الرفيق الأعلى.' },
-]
 const books = [
   { title: 'صحيح البخاري', author: 'الإمام محمد بن إسماعيل البخاري', category: 'الحديث الشريف', description: 'من أصح كتب الحديث النبوي، جمع فيه الإمام أحاديث صحيحة.' },
   { title: 'صحيح مسلم', author: 'الإمام مسلم بن الحجاج', category: 'الحديث الشريف', description: 'كتاب جامع للأحاديث النبوية الصحيحة، مرتب على الأبواب.' },
@@ -94,7 +86,6 @@ const books = [
   { title: 'تفسير ابن كثير', author: 'الحافظ ابن كثير الدمشقي', category: 'التفسير', description: 'من أشهر كتب تفسير القرآن بالمأثور.' },
   { title: 'الأربعون النووية', author: 'الإمام النووي', category: 'الحديث الشريف', description: 'أربعون حديثًا جامعة لأصول الدين ومقاصده.' },
   { title: 'الموطأ', author: 'الإمام مالك بن أنس', category: 'الحديث والفقه', description: 'من أمهات كتب الحديث والفقه الإسلامي.' },
-  { title: 'زاد المعاد', author: 'الإمام ابن قيم الجوزية', category: 'السيرة والفقه', description: 'هدي النبي ﷺ في عباداته ومعاملاته وسيرته.' },
 ]
 const scholars = [
   { name: 'الإمام أحمد الطيب', role: 'شيخ الأزهر الشريف', years: '2010 – الآن', bio: 'شيخ الجامع الأزهر ورئيس هيئة كبار العلماء، من دعاة الوسطية والحوار.' },
@@ -411,12 +402,6 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
         <SectionTitle icon="stories" title="قصص الأنبياء" subtitle="قصص الأنبياء والرسل كما وردت في القرآن الكريم" />
         <div className="story-grid">{filteredStories.map(story => <article className="story-card" key={story.name}><div className="story-card-top"><BookOpen className="icon-green" size={19} /><span className="small-tag">{story.title}</span></div><h3>{story.name} <small>عليه السلام</small></h3><p>{story.text}</p><div className="card-footer"><span>{story.ref}</span><a className="text-link" href="#quran">اقرأ الآيات <ArrowLeft size={14} /></a></div></article>)}</div>
         {filteredStories.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في قصص الأنبياء.</p>}
-      </section>
-
-      <section className="section seerah-section" id="seerah">
-        <SectionTitle icon="seerah" title="السيرة النبوية" subtitle="محطات من حياة النبي ﷺ من المولد إلى الوفاة" />
-        <div className="seerah-banner"><Moon className="icon-pink" size={27} /><h3>السيرة النبوية الشريفة</h3><p>سيرةٌ نتعلّم منها الرحمة والصبر وحسن الخلق</p><div className="stat-row"><span><strong>29</strong><small>محطة تاريخية</small></span><span><strong>63</strong><small>عامًا من العطاء</small></span><span><strong>23</strong><small>عامًا من الوحي</small></span></div></div>
-        <div className="timeline">{seerahEvents.map((item, index) => <article className={`timeline-item ${index % 2 ? 'timeline-left' : ''}`} key={item.title}><span className="timeline-dot">{index + 1}</span><div className="timeline-card"><span className="small-tag">{item.date}</span><h3>{item.title}</h3><p>{item.text}</p></div></article>)}</div>
       </section>
 
       <section className="section library-section" id="library"><SectionTitle icon="library" title="الكتب الإسلامية" subtitle="أمهات كتب التراث الإسلامي" />{search && <p className="search-summary">نتائج البحث عن «{search}» · {filteredBooks.length} كتاب</p>}<div className="book-grid">{filteredBooks.map(book => <article className="book-card" key={book.title}><button className={`bookmark-button ${saved.includes(book.title) ? 'is-saved' : ''}`} aria-label={`${saved.includes(book.title) ? 'إزالة' : 'حفظ'} ${book.title}`} onClick={() => toggleSaved(book.title)}><Bookmark size={18} fill={saved.includes(book.title) ? 'currentColor' : 'none'} /></button><span className="book-icon"><BookOpen className="icon-blue" size={24} /></span><div><span className="small-tag">{book.category}</span><h3>{book.title}</h3><strong>{book.author}</strong><p>{book.description}</p></div></article>)}</div>{filteredBooks.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في المكتبة.</p>}</section>
