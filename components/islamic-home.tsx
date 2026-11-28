@@ -53,7 +53,7 @@ const prayerIcons: Record<string, LucideIcon> = {
   Fajr: Sunrise, Sunrise: Sunrise, Dhuhr: Sun, Asr: CloudSun, Maghrib: Sunset, Isha: Moon,
 }
 const categories = [
-  { icon: 'quran', title: 'القرآن الكريم', subtitle: 'اقرأ واستمع مع التفسير', href: '#quran' },
+  { icon: 'quran', title: 'القرآن الكريم', subtitle: 'اقرأ واستمع مع التفسير', href: '/quran' },
   { icon: 'adhkar', title: 'الأذكار', subtitle: 'أذكار الصباح والمساء', href: '#adhkar' },
   { icon: 'prayer', title: 'مواقيت الصلاة', subtitle: 'مواقيت دقيقة حسب مدينتك', href: '#prayer' },
   { icon: 'duas', title: 'الأدعية', subtitle: 'أدعية مأثورة من القرآن والسنة', href: '#duas' },
@@ -119,6 +119,10 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
   const [theme, setTheme] = useState(initialTheme)
   const [language, setLanguage] = useState<SiteLanguage>(initialLanguage)
   const [languageOpen, setLanguageOpen] = useState(false)
+  useEffect(() => {
+    document.documentElement.lang = language
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
+  }, [language])
   const copy = heroCopy[language]
   const { data: sessionData } = useSession()
   const user = sessionData?.user
@@ -276,6 +280,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
     setLanguage(next)
     setLanguageOpen(false)
     document.documentElement.lang = next
+    document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr'
     const cookieAttributes = window.location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax'
     document.cookie = `basseera-language=${next}; Path=/; Max-Age=31536000; ${cookieAttributes}`
   }
@@ -311,6 +316,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
         <button className="mobile-menu icon-button" aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <nav className={`nav-links ${menuOpen ? 'nav-open' : ''}`} aria-label="القائمة الرئيسية" dir={language === 'ar' ? 'rtl' : 'ltr'}>
           <a href="#home" onClick={() => setMenuOpen(false)}>{copy.home}</a>
+          <a href="/quran" onClick={() => setMenuOpen(false)}>{copy.quran}</a>
           <a href="#contact" onClick={() => setMenuOpen(false)}>{copy.contact}</a>
           <a href="#about" onClick={() => setMenuOpen(false)}>{copy.about}</a>
         </nav>

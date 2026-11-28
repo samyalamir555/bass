@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { cookies } from 'next/headers'
 import { isSiteLanguage } from '@/lib/language'
+import { QuranPlayerProvider } from '@/components/quran/quran-player'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -27,9 +28,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const language = isSiteLanguage(languageCookie) ? languageCookie : 'ar'
 
   return (
-    <html lang={language} dir="rtl" data-theme={theme}>
+    <html lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} data-theme={theme}>
       <body className="antialiased">
-        {children}
+        <QuranPlayerProvider>{children}</QuranPlayerProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

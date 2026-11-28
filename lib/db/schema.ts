@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp, unique } from 'drizzle-orm/pg-core'
+import { boolean, date, integer, pgTable, text, timestamp, unique } from 'drizzle-orm/pg-core'
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -59,4 +59,65 @@ export const suggestions = pgTable('suggestions', {
   category: text('category').notNull(),
   message: text('message').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const quranBookmarks = pgTable('quran_bookmarks', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  surahNumber: integer('surahNumber').notNull(),
+  ayahNumber: integer('ayahNumber').notNull(),
+  note: text('note'),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, table => [unique().on(table.userId, table.surahNumber, table.ayahNumber)])
+
+export const quranReadingProgress = pgTable('quran_reading_progress', {
+  userId: text('userId').primaryKey(),
+  surahNumber: integer('surahNumber').notNull(),
+  ayahNumber: integer('ayahNumber').notNull(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+})
+
+export const quranMemorization = pgTable('quran_memorization', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  surahNumber: integer('surahNumber').notNull(),
+  startAyah: integer('startAyah').notNull(),
+  endAyah: integer('endAyah').notNull(),
+  mastery: integer('mastery').notNull().default(0),
+  status: text('status').notNull().default('learning'),
+  lastReviewedAt: timestamp('lastReviewedAt'),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+}, table => [unique().on(table.userId, table.surahNumber, table.startAyah, table.endAyah)])
+
+export const quranKhatmas = pgTable('quran_khatmas', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  name: text('name').notNull(),
+  startDate: date('startDate', { mode: 'string' }).notNull(),
+  targetDate: date('targetDate', { mode: 'string' }).notNull(),
+  currentPage: integer('currentPage').notNull().default(1),
+  completedAt: timestamp('completedAt'),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+})
+
+export const quranActivity = pgTable('quran_activity', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  activityDate: date('activityDate', { mode: 'string' }).notNull(),
+  pagesRead: integer('pagesRead').notNull().default(0),
+  ayahsRead: integer('ayahsRead').notNull().default(0),
+  listeningSeconds: integer('listeningSeconds').notNull().default(0),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+}, table => [unique().on(table.userId, table.activityDate)])
+
+export const quranSettings = pgTable('quran_settings', {
+  userId: text('userId').primaryKey(),
+  translationEdition: text('translationEdition').notNull().default('en.sahih'),
+  tafsirEdition: text('tafsirEdition').notNull().default('ar.muyassar'),
+  reciter: text('reciter').notNull().default('ar.alafasy'),
+  dailyPageGoal: integer('dailyPageGoal').notNull().default(20),
+  fontScale: integer('fontScale').notNull().default(100),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 })
