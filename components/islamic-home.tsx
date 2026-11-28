@@ -5,7 +5,6 @@ import useSWR from 'swr'
 import { useRouter } from 'next/navigation'
 import { authClient, useSession } from '@/lib/auth-client'
 import type { SiteLanguage } from '@/lib/language'
-import { RamadanSymbol, type RamadanSymbolName } from '@/components/ramadan-symbol'
 import RamadanSky from '@/components/ramadan-sky'
 import { tasbeehPhrases } from '@/lib/tasbeeh'
 import {
@@ -49,12 +48,6 @@ const sectionIcons: Record<string, LucideIcon> = {
   categories: Compass, quran: BookOpen, adhkar: Moon, prayer: Landmark, qibla: Compass,
   tasbeeh: CircleDot, stories: Star, library: Library, scholars: BookOpen,
   duas: HandHeart, podcasts: Mic2, favorites: Heart, contact: MessageCircle,
-}
-const categorySymbols: Partial<Record<string, RamadanSymbolName>> = {
-  quran: 'quran', adhkar: 'moon', prayer: 'mosque', duas: 'prayer-rug',
-}
-const sectionSymbols: Partial<Record<string, RamadanSymbolName>> = {
-  categories: 'lantern', quran: 'quran', adhkar: 'moon', prayer: 'mosque', duas: 'prayer-rug',
 }
 const prayerIcons: Record<string, LucideIcon> = {
   Fajr: Sunrise, Sunrise: Sunrise, Dhuhr: Sun, Asr: CloudSun, Maghrib: Sunset, Isha: Moon,
@@ -326,8 +319,8 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
           {user ? <button dir="rtl" className="login-pill" onClick={() => void authClient.signOut().then(() => router.refresh())}><UserRound className="icon-green" size={18} /> {user.name}</button> : <a dir="rtl" className="login-pill" href="/sign-in?next=%2F%23saved"><UserRound className="icon-green" size={18} /> {copy.login}</a>}
           <span className="action-divider" aria-hidden="true" />
           <div className="nav-icons" dir="ltr">
-            <a className="nav-icon" href="#saved" aria-label="المفضلة" title="المفضلة"><Heart className="icon-red" size={20} /></a>
-            <button className="round-tool" aria-label={theme === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'} title={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'} onClick={toggleTheme}>{theme === 'dark' ? <Moon className="icon-purple" size={20} /> : <Sun className="icon-orange" size={20} />}</button>
+            <a className="nav-icon" href="#saved" aria-label="المفضلة" title="المفضلة"><Heart className="icon-clay" size={20} /></a>
+            <button className="round-tool" aria-label={theme === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'} title={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'} onClick={toggleTheme}>{theme === 'dark' ? <Moon className="icon-gold" size={20} /> : <Sun className="icon-gold" size={20} />}</button>
             <div className="language-switcher">
               <button className="language-trigger" aria-label="اختيار اللغة" aria-haspopup="listbox" aria-expanded={languageOpen} title="اختيار اللغة" onClick={() => setLanguageOpen(open => !open)}><Globe2 className="icon-teal" size={21} /></button>
               {languageOpen && <div className="language-menu" role="listbox" aria-label="اللغات المتاحة">{languageOptions.map(option => <button className="language-option" key={option.code} role="option" aria-selected={language === option.code} onClick={() => selectLanguage(option.code)}><span className="language-check">{language === option.code && <Check size={15} />}</span><span className="language-name">{option.label}</span><span className={`language-badge badge-${option.code}`}>{option.badge}</span></button>)}<button className="language-more" type="button" onClick={() => notify('ستضاف لغات أخرى قريبًا')}>المزيد من اللغات <CirclePlus size={19} /></button></div>}
@@ -346,23 +339,13 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
             <button type="submit" aria-label="بحث في الموقع"><Search size={20} /></button>
             {normalizedSearch && <div className="hero-search-results" id="site-search-results" role="listbox" aria-label="نتائج البحث">{searchResults.length ? searchResults.map((result, index) => <a href={result.href} role="option" aria-selected={index === 0} key={`${result.href}-${result.label}-${index}`} onClick={() => setSearch('')}><span><strong>{result.label}</strong><small>{result.detail}</small></span><ArrowLeft size={16} /></a>) : <p>لا توجد نتائج مطابقة.</p>}</div>}
           </form>
-          <div className="hero-quick" aria-label="وصول سريع"><a href="#quran"><BookOpen className="icon-green" size={16} />{copy.quran}</a><a href="#adhkar"><Moon className="icon-purple" size={16} />{copy.adhkar}</a><a href="#prayer"><Landmark className="icon-blue" size={16} />{copy.prayer}</a></div>
+          <div className="hero-quick" aria-label="وصول سريع"><a href="#quran"><BookOpen className="icon-green" size={16} />{copy.quran}</a><a href="#adhkar"><Moon className="icon-olive" size={16} />{copy.adhkar}</a><a href="#prayer"><Landmark className="icon-gold" size={16} />{copy.prayer}</a></div>
         </div>
       </section>
 
       <section className="section category-section" aria-labelledby="categories-title">
         <SectionTitle icon="categories" title="أقسام المنصة" subtitle="اختر القسم الذي تريد" id="categories-title" />
-        <div className="category-grid">{categories.map(item => {
-          const symbol = categorySymbols[item.icon]
-          const Icon = categoryIcons[item.icon]
-          return <a className="category-card" key={item.title} href={item.href}>
-            <span className={`category-icon icon-${item.icon} ${symbol ? 'category-icon-image' : ''}`}>
-              {symbol ? <RamadanSymbol name={symbol} size={34} /> : <Icon size={20} strokeWidth={1.8} />}
-            </span>
-            <span className="category-copy"><strong>{item.title}</strong><small>{item.subtitle}</small></span>
-            <ArrowLeft className={`card-arrow icon-${item.icon}`} size={17} />
-          </a>
-        })}</div>
+        <div className="category-grid">{categories.map(item => <a className="category-card" key={item.title} href={item.href}><span className={`category-icon icon-${item.icon}`}>{(() => { const Icon = categoryIcons[item.icon]; return <Icon size={20} strokeWidth={1.8} /> })()}</span><span className="category-copy"><strong>{item.title}</strong><small>{item.subtitle}</small></span><ArrowLeft className="card-arrow" size={17} /></a>)}</div>
       </section>
 
       <section className="section quran-section" id="quran">
@@ -404,7 +387,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
         {filteredStories.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في قصص الأنبياء.</p>}
       </section>
 
-      <section className="section library-section" id="library"><SectionTitle icon="library" title="الكتب الإسلامية" subtitle="أمهات كتب التراث الإسلامي" />{search && <p className="search-summary">نتائج البحث عن «{search}» · {filteredBooks.length} كتاب</p>}<div className="book-grid">{filteredBooks.map(book => <article className="book-card" key={book.title}><button className={`bookmark-button ${saved.includes(book.title) ? 'is-saved' : ''}`} aria-label={`${saved.includes(book.title) ? 'إزالة' : 'حفظ'} ${book.title}`} onClick={() => toggleSaved(book.title)}><Bookmark size={18} fill={saved.includes(book.title) ? 'currentColor' : 'none'} /></button><span className="book-icon"><BookOpen className="icon-blue" size={24} /></span><div><span className="small-tag">{book.category}</span><h3>{book.title}</h3><strong>{book.author}</strong><p>{book.description}</p></div></article>)}</div>{filteredBooks.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في المكتبة.</p>}</section>
+      <section className="section library-section" id="library"><SectionTitle icon="library" title="الكتب الإسلامية" subtitle="أمهات كتب التراث الإسلامي" />{search && <p className="search-summary">نتائج البحث عن «{search}» · {filteredBooks.length} كتاب</p>}<div className="book-grid">{filteredBooks.map(book => <article className="book-card" key={book.title}><button className={`bookmark-button ${saved.includes(book.title) ? 'is-saved' : ''}`} aria-label={`${saved.includes(book.title) ? 'إزالة' : 'حفظ'} ${book.title}`} onClick={() => toggleSaved(book.title)}><Bookmark size={18} fill={saved.includes(book.title) ? 'currentColor' : 'none'} /></button><span className="book-icon"><BookOpen className="icon-green" size={24} /></span><div><span className="small-tag">{book.category}</span><h3>{book.title}</h3><strong>{book.author}</strong><p>{book.description}</p></div></article>)}</div>{filteredBooks.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في المكتبة.</p>}</section>
 
       <section className="section scholars-section"><SectionTitle icon="scholars" title="علماء الأزهر" subtitle="شيوخ وعلماء الأزهر الشريف عبر العصور" /><div className="scholar-grid">{scholars.map(scholar => <article className="scholar-card" key={scholar.name}><span className="initials">{scholar.name.slice(0, 1)}</span><div><h3>{scholar.name}</h3><span className="scholar-years">{scholar.role} · {scholar.years}</span><p>{scholar.bio}</p><button className="text-link" onClick={() => notify(`نبذة تعريفية: ${scholar.bio}`)}>عرض نبذة العالم <ArrowLeft size={14} /></button></div></article>)}</div></section>
 
@@ -425,6 +408,5 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
 
 function SectionTitle({ icon, title, subtitle, id }: { icon: string; title: string; subtitle: string; id?: string }) {
   const Icon = sectionIcons[icon]
-  const symbol = sectionSymbols[icon]
-  return <div className="section-title"><h2 id={id}><span className={`section-symbol icon-${icon} ${symbol ? 'section-symbol-image' : ''}`}>{symbol ? <RamadanSymbol name={symbol} size={38} /> : <Icon size={27} strokeWidth={1.7} />}</span>{title}</h2><span className="title-underline" /><p>{subtitle}</p></div>
+  return <div className="section-title"><h2 id={id}><span className={`section-symbol icon-${icon}`}><Icon size={27} strokeWidth={1.7} /></span>{title}</h2><span className="title-underline" /><p>{subtitle}</p></div>
 }

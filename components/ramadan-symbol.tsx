@@ -1,14 +1,10 @@
 import Image from 'next/image'
 
-export type RamadanSymbolName = 'moon' | 'lantern' | 'dates' | 'prayer-rug' | 'quran' | 'mosque'
+export type RamadanSymbolName = 'lantern' | 'dates'
 
 const symbolSources: Record<RamadanSymbolName, string> = {
-  moon: '/images/ramadan-moon.png',
   lantern: '/images/ramadan-lantern.png',
   dates: '/images/ramadan-dates.png',
-  'prayer-rug': '/images/ramadan-prayer-rug.png',
-  quran: '/images/ramadan-quran.png',
-  mosque: '/images/ramadan-mosque.png',
 }
 
 export function RamadanSymbol({ name, size = 32, className = '' }: { name: RamadanSymbolName; size?: number; className?: string }) {

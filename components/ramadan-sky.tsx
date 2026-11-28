@@ -26,7 +26,6 @@ export default function RamadanSky() {
       <span className="sky-glow sky-glow-two" />
       <span className="sky-cloud sky-cloud-one" />
       <span className="sky-cloud sky-cloud-two" />
-      <span className="sky-symbol sky-moon"><RamadanSymbol name="moon" size={88} /></span>
       <span className="sky-symbol sky-lantern sky-lantern-one"><RamadanSymbol name="lantern" size={68} /></span>
       <span className="sky-symbol sky-lantern sky-lantern-two"><RamadanSymbol name="lantern" size={58} /></span>
       <span className="sky-symbol sky-dates"><RamadanSymbol name="dates" size={54} /></span>
