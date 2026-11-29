@@ -113,6 +113,26 @@ export const quranKhatmas = pgTable('quran_khatmas', {
   updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 })
 
+export const quranKhatmaGroups = pgTable('quran_khatma_groups', {
+  id: text('id').primaryKey(),
+  ownerId: text('ownerId').notNull(),
+  name: text('name').notNull(),
+  inviteCode: text('inviteCode').notNull().unique(),
+  startDate: date('startDate', { mode: 'string' }).notNull(),
+  targetDate: date('targetDate', { mode: 'string' }).notNull(),
+  currentPage: integer('currentPage').notNull().default(1),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+})
+
+export const quranKhatmaGroupMembers = pgTable('quran_khatma_group_members', {
+  id: text('id').primaryKey(),
+  groupId: text('groupId').notNull(),
+  userId: text('userId').notNull(),
+  role: text('role').notNull().default('member'),
+  joinedAt: timestamp('joinedAt').notNull().defaultNow(),
+}, table => [unique().on(table.groupId, table.userId)])
+
 export const quranActivity = pgTable('quran_activity', {
   id: text('id').primaryKey(),
   userId: text('userId').notNull(),
@@ -133,5 +153,7 @@ export const quranSettings = pgTable('quran_settings', {
   fontScale: integer('fontScale').notNull().default(100),
   lineSpacing: integer('linespacing').notNull().default(200),
   fontFamily: text('fontfamily').notNull().default('amiri'),
+  reminderEnabled: boolean('reminderEnabled').notNull().default(false),
+  reminderTime: text('reminderTime'),
   updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 })

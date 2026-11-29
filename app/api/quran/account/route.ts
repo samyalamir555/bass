@@ -159,9 +159,12 @@ export async function POST(request: Request) {
     const fontScale = integer(body.fontScale, 75, 200) ?? 100
     const lineSpacing = integer(body.lineSpacing, 150, 260) ?? 200
     const fontFamily = body.fontFamily === 'naskh' ? 'naskh' : 'amiri'
-    await db.insert(quranSettings).values({ userId, translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily, updatedAt: now }).onConflictDoUpdate({
+    const reminderEnabled = body.reminderEnabled === true
+    const reminderTime = typeof body.reminderTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.reminderTime) ? body.reminderTime : null
+    if (reminderEnabled && !reminderTime) return NextResponse.json({ error: 'Choose a valid daily reminder time.' }, { status: 400 })
+    await db.insert(quranSettings).values({ userId, translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily, reminderEnabled, reminderTime, updatedAt: now }).onConflictDoUpdate({
       target: quranSettings.userId,
-      set: { translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily, updatedAt: now },
+      set: { translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily, reminderEnabled, reminderTime, updatedAt: now },
     })
     return NextResponse.json({ ok: true })
   }

@@ -682,6 +682,47 @@ html[data-theme='light'] { --chart-1: #427c4d; --chart-2: #b18931; }
 .quran-active-khatma strong { font-size: 15px; }
 .quran-active-khatma span, .quran-active-khatma small { color: var(--text-muted); font-size: 10px; }
 .quran-completed-khatmas { display: flex; justify-content: space-between; margin-top: 11px; color: var(--text-muted); font-size: 10px; }
+.quran-community-section { display: flex; flex-direction: column; gap: 16px; padding: clamp(18px, 3vw, 30px); border: 1px solid color-mix(in srgb, var(--gold-muted) 26%, var(--green-border)); border-radius: 24px; background: color-mix(in srgb, var(--surface) 75%, transparent); scroll-margin-top: 100px; }
+.quran-community-heading { display: flex; align-items: flex-start; gap: 12px; }
+.quran-community-heading h2 { margin: 0; font-size: clamp(19px, 2vw, 25px); font-weight: 780; line-height: 1.35; }
+.quran-community-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: 11px; line-height: 1.65; }
+.quran-community-signin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 15px; border: 1px solid color-mix(in srgb, var(--green-border) 70%, transparent); border-radius: 15px; background: color-mix(in srgb, var(--background) 42%, var(--surface)); }
+.quran-community-signin p { margin: 0; color: var(--text-muted); font-size: 11px; }
+.quran-community-signin .quran-secondary-button { display: inline-flex; align-items: center; gap: 7px; }
+.quran-group-forms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.quran-group-form { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid color-mix(in srgb, var(--green-border) 72%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--background) 42%, var(--surface)); }
+.quran-group-form h3 { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--gold-light); font-size: 13px; }
+.quran-group-form label { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: var(--text-muted); font-size: 10px; }
+.quran-group-form input, .quran-group-form select { width: 100%; min-height: 39px; padding: 0 10px; border: 1px solid var(--green-border); border-radius: 11px; outline: 0; background: var(--surface-raised); color: var(--foreground); font-size: 11px; }
+.quran-group-form .quran-primary-button, .quran-group-form .quran-secondary-button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 7px; align-self: flex-start; }
+.quran-group-form button:disabled, .quran-group-progress-form button:disabled { cursor: wait; opacity: .65; }
+.quran-community-message, .quran-community-empty { display: flex; align-items: center; gap: 7px; margin: 0; padding: 10px 12px; border-radius: 11px; background: color-mix(in srgb, var(--green) 8%, var(--surface)); color: var(--green); font-size: 10px; }
+.quran-community-message.is-error { background: color-mix(in srgb, #a94236 10%, var(--surface)); color: #b8594b; }
+.quran-group-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.quran-group-card { display: flex; min-width: 0; flex-direction: column; gap: 12px; padding: 15px; border: 1px solid color-mix(in srgb, var(--green-border) 75%, transparent); border-radius: 17px; background: color-mix(in srgb, var(--background) 40%, var(--surface)); }
+.quran-group-card-head, .quran-group-progress-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.quran-group-card-head > div { min-width: 0; }
+.quran-group-card-head h3 { overflow: hidden; margin: 3px 0 0; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.quran-group-role { color: var(--gold-muted); font-size: 9px; }
+.quran-group-count { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; color: var(--text-muted); font-size: 9px; }
+.quran-group-progress-label { color: var(--text-muted); font-size: 10px; }
+.quran-group-progress-label strong { color: var(--gold-light); font-variant-numeric: tabular-nums; }
+.quran-group-progress-track { height: 6px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--green-border) 55%, var(--surface-raised)); }
+.quran-group-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--green), var(--gold)); transition: width .25s ease; }
+.quran-group-meta { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 9px; }
+.quran-group-progress-form { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; align-items: end; gap: 8px; }
+.quran-group-progress-form label { grid-column: 1 / -1; color: var(--text-muted); font-size: 9px; }
+.quran-group-progress-form input { width: 100%; min-height: 36px; padding: 0 9px; border: 1px solid var(--green-border); border-radius: 10px; outline: 0; background: var(--surface-raised); color: var(--foreground); font-size: 11px; }
+.quran-group-progress-form .quran-secondary-button { min-height: 36px; padding: 0 9px; font-size: 9px; white-space: nowrap; }
+.quran-group-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 2px; }
+.quran-group-actions button { display: inline-flex; min-height: 30px; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid var(--green-border); border-radius: 9px; background: transparent; color: var(--text-muted); font-size: 9px; }
+.quran-group-actions button:hover { border-color: var(--gold-muted); color: var(--gold-light); }
+.quran-reminder-control { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(180px, .7fr); align-items: center; gap: 7px 14px; padding: 11px; border: 1px solid color-mix(in srgb, var(--green-border) 70%, transparent); border-radius: 13px; background: color-mix(in srgb, var(--background) 40%, var(--surface)); }
+.quran-settings-panel .quran-reminder-toggle { display: flex; min-height: 38px; flex-direction: row; align-items: center; gap: 9px; color: var(--foreground); }
+.quran-settings-panel .quran-reminder-toggle input { width: 17px; min-height: 17px; accent-color: var(--green); }
+.quran-settings-panel .quran-reminder-time { gap: 5px; }
+.quran-settings-panel .quran-reminder-time input { min-height: 36px; }
+.quran-reminder-note { grid-column: 1 / -1; color: var(--text-muted); font-size: 9px; line-height: 1.6; }
 .quran-completed-khatmas strong { color: var(--gold-light); }
 .quran-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 20px 5px 0; border-top: 1px solid color-mix(in srgb, var(--green-border) 35%, transparent); color: var(--text-muted); font-size: 10px; }
 .quran-footer > a { color: var(--gold-light); font-size: 14px; font-weight: 800; }
@@ -701,6 +742,7 @@ html[data-theme='light'] { --chart-1: #427c4d; --chart-2: #b18931; }
   .quran-reader-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .quran-settings-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quran-personal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quran-group-list { grid-template-columns: 1fr; }
   .quran-hero { gap: 24px; }
   .quran-hero-stats { width: min(330px, 45%); }
   .quran-surah-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -728,7 +770,10 @@ html[data-theme='light'] { --chart-1: #427c4d; --chart-2: #b18931; }
   .quran-stat-item span { font-size: 8px; }
   .quran-ornament { right: 25%; bottom: -80px; font-size: 250px; }
   .quran-page-content { gap: 13px; }
-  .quran-daily-grid, .quran-tools-grid, .quran-learning-grid, .quran-personal-grid { grid-template-columns: 1fr; gap: 10px; }
+  .quran-daily-grid, .quran-tools-grid, .quran-learning-grid, .quran-personal-grid, .quran-group-forms, .quran-group-list { grid-template-columns: 1fr; gap: 10px; }
+  .quran-community-section { padding: 16px; border-radius: 18px; }
+  .quran-reminder-control { grid-template-columns: 1fr; }
+  .quran-reminder-note { grid-column: auto; }
   .quran-daily-card, .quran-progress-card, .quran-tool-card, .quran-learning-card, .quran-personal-card { padding: 16px; border-radius: 18px; }
   .quran-daily-arabic { font-size: 25px; }
   .quran-daily-translation { font-size: 11px; }

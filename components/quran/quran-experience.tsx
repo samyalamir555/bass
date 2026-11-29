@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useSession } from '@/lib/auth-client'
 import QuranActivityChart from '@/components/quran/activity-chart'
+import QuranKhatmaGroups from '@/components/quran/quran-khatma-groups'
 import QuranStudyLibrary from '@/components/quran/quran-study-library'
 import { isQuranLocale, quranCopy, quranExtraCopy, quranLocales, type QuranLocale } from '@/lib/quran/i18n'
 import { quranReciters, quranTafsirs, quranTranslations } from '@/lib/quran/catalog'
@@ -57,7 +58,7 @@ type QuranAccount = {
   memorization: { id: string; surahNumber: number; startAyah: number; endAyah: number; mastery: number; status: string; updatedAt: string }[]
   khatmas: { id: string; name: string; startDate: string; targetDate: string; currentPage: number; completedAt: string | null; createdAt: string }[]
   activity: { activityDate: string; pagesRead: number; ayahsRead: number; listeningSeconds: number }[]
-  settings: { translationEdition: string; tafsirEdition: string; reciter: string; dailyPageGoal: number; fontScale: number; lineSpacing: number; fontFamily: string } | null
+  settings: { translationEdition: string; tafsirEdition: string; reciter: string; dailyPageGoal: number; fontScale: number; lineSpacing: number; fontFamily: string; reminderEnabled: boolean; reminderTime: string | null } | null
 }
 
 type QuranExperienceProps = {
@@ -146,6 +147,8 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   const [lineSpacing, setLineSpacing] = useState(200)
   const [fontFamily, setFontFamily] = useState<'amiri' | 'naskh'>('amiri')
   const [dailyPageGoal, setDailyPageGoal] = useState(20)
+  const [reminderEnabled, setReminderEnabled] = useState(false)
+  const [reminderTime, setReminderTime] = useState('20:00')
   const [showTranslation, setShowTranslation] = useState(initialLocale !== 'ar')
   const [focusMode, setFocusMode] = useState(false)
   const [bookmarkNote, setBookmarkNote] = useState('')
@@ -172,6 +175,8 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   const toastTimer = useRef<number | null>(null)
   const progressTimer = useRef<number | null>(null)
   const settingsApplied = useRef(false)
+  const reminderTimer = useRef<number | null>(null)
+  const reminderNotifiedDate = useRef('')
 
   const { data: surahs, error: surahsError } = useSWR<SurahInfo[]>('/api/quran/surahs', fetcher)
   const { data: structure } = useSWR<QuranStructure>('/api/quran/structure', fetcher)
@@ -240,8 +245,35 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
     setFontScale(saved.fontScale)
     setLineSpacing(saved.lineSpacing)
     setFontFamily(saved.fontFamily === 'naskh' ? 'naskh' : 'amiri')
+    setReminderEnabled(saved.reminderEnabled ?? false)
+    setReminderTime(saved.reminderTime ?? '20:00')
     settingsApplied.current = true
   }, [account?.settings])
+
+  const userId = user?.id
+  useEffect(() => {
+    if (!reminderEnabled || !userId) return
+    const checkReminder = () => {
+      const now = new Date()
+      const currentMinutes = now.getHours() * 60 + now.getMinutes()
+      const [hours, minutes] = reminderTime.split(':').map(Number)
+      const today = localDateKey(now)
+      if (currentMinutes < hours * 60 + minutes || reminderNotifiedDate.current === today) return
+      const message = locale === 'ar' ? 'حان موعد وردك اليومي من القرآن الكريم.' : 'It is time for your daily Quran reading.'
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(locale === 'ar' ? 'موعد وردك اليومي' : 'Daily Quran reminder', { body: message })
+      } else {
+        notify(message)
+      }
+      reminderNotifiedDate.current = today
+    }
+    checkReminder()
+    reminderTimer.current = window.setInterval(checkReminder, 60_000)
+    return () => {
+      if (reminderTimer.current !== null) window.clearInterval(reminderTimer.current)
+      reminderTimer.current = null
+    }
+  }, [reminderEnabled, reminderTime, userId, locale, notify])
 
   useEffect(() => {
     if (!pendingAyah || surah?.number !== pendingAyah.surahNumber) return
@@ -538,7 +570,10 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   }
 
   const saveSettings = async () => {
-    const saved = await persist({ type: 'settings', translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily })
+    if (reminderEnabled && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      await Notification.requestPermission().catch(() => 'denied' as NotificationPermission)
+    }
+    const saved = await persist({ type: 'settings', translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily, reminderEnabled, reminderTime })
     if (saved) notify(copy.save)
   }
 
@@ -702,6 +737,11 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
             <label><span>المسافة بين السطور</span><input type="range" min="150" max="260" step="5" value={lineSpacing} onChange={event => setLineSpacing(Number(event.target.value))} /></label>
             <label><span>نوع الخط</span><select value={fontFamily} onChange={event => setFontFamily(event.target.value as 'amiri' | 'naskh')}><option value="amiri">أميري</option><option value="naskh">خط بصيرة</option></select></label>
             <label><span>{copy.tafsir}</span><select value={tafsirEdition} onChange={event => setTafsirEdition(event.target.value)}>{quranTafsirs.map(item => <option key={item.identifier} value={item.identifier}>{item.name} · {item.source}</option>)}</select></label>
+            <div className="quran-reminder-control">
+              <label className="quran-reminder-toggle"><input type="checkbox" checked={reminderEnabled} onChange={event => setReminderEnabled(event.target.checked)} /><span>تذكير يومي اختياري بموعد الورد</span></label>
+              <label className="quran-reminder-time"><span>وقت التذكير حسب توقيت جهازك</span><input type="time" value={reminderTime} disabled={!reminderEnabled} onChange={event => setReminderTime(event.target.value)} /></label>
+              <span className="quran-reminder-note">تصل الإشعارات أثناء بقاء بصيرة مفتوحة، وبعد السماح بإشعارات المتصفح.</span>
+            </div>
             <button className="quran-primary-button" type="button" onClick={() => void saveSettings()}>{copy.save}</button>
           </div>}
 
@@ -855,6 +895,8 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
             {account?.khatmas.filter(item => item.completedAt).length ? <div className="quran-completed-khatmas"><span>{extraCopy.completed}</span><strong>{account.khatmas.filter(item => item.completedAt).length}</strong></div> : null}
           </article>
         </section>
+
+        <QuranKhatmaGroups locale={locale} signedIn={Boolean(user)} />
 
         <footer className="quran-footer"><a href="/">بصيرة</a><span>النص والروايات الصوتية من <a href="https://alquran.cloud" target="_blank" rel="noopener noreferrer">Al Quran Cloud</a>، والتفاسير من <a href="https://quran.com" target="_blank" rel="noopener noreferrer">Quran.com</a>.</span></footer>
       </div>
