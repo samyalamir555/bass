@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Pause, Play, X } from 'lucide-react'
+import { Pause, Play, Repeat, SkipBack, SkipForward, X } from 'lucide-react'
 import { useSession } from '@/lib/auth-client'
 
 export type QuranTrack = {
@@ -12,10 +12,16 @@ export type QuranTrack = {
   reciterName: string
 }
 
+type RepeatMode = 'off' | 'all' | 'one'
+
 type QuranPlayerValue = {
   playQueue: (tracks: QuranTrack[], startAt?: number) => void
   isPlaying: boolean
   currentTrack: QuranTrack | null
+  repeatMode: RepeatMode
+  previousTrack: () => void
+  nextTrack: () => void
+  cycleRepeat: () => void
 }
 
 const QuranPlayerContext = createContext<QuranPlayerValue | null>(null)
@@ -35,6 +41,7 @@ export function QuranPlayerProvider({ children }: { children: React.ReactNode })
   const [index, setIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>('off')
   const { data: sessionData } = useSession()
   const currentTrack = tracks[index] ?? null
 
@@ -54,7 +61,38 @@ export function QuranPlayerProvider({ children }: { children: React.ReactNode })
     setIsPlaying(true)
   }, [])
 
-  const playerValue = useMemo(() => ({ playQueue, isPlaying, currentTrack }), [playQueue, isPlaying, currentTrack])
+  const previousTrack = useCallback(() => {
+    const audio = audioRef.current
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0
+      return
+    }
+    if (index > 0) {
+      shouldAutoplay.current = true
+      lastTime.current = 0
+      setIndex(value => value - 1)
+    }
+  }, [index])
+
+  const nextTrack = useCallback(() => {
+    if (index < tracks.length - 1) {
+      shouldAutoplay.current = true
+      lastTime.current = 0
+      setIndex(value => value + 1)
+    } else if (repeatMode === 'all' && tracks.length) {
+      shouldAutoplay.current = true
+      lastTime.current = 0
+      setIndex(0)
+    } else {
+      setIsPlaying(false)
+    }
+  }, [index, repeatMode, tracks.length])
+
+  const cycleRepeat = useCallback(() => {
+    setRepeatMode(mode => mode === 'off' ? 'all' : mode === 'all' ? 'one' : 'off')
+  }, [])
+
+  const playerValue = useMemo(() => ({ playQueue, isPlaying, currentTrack, repeatMode, previousTrack, nextTrack, cycleRepeat }), [playQueue, isPlaying, currentTrack, repeatMode, previousTrack, nextTrack, cycleRepeat])
 
   const handleTimeUpdate = () => {
     const audio = audioRef.current
@@ -79,12 +117,15 @@ export function QuranPlayerProvider({ children }: { children: React.ReactNode })
 
   const handleEnded = () => {
     lastTime.current = 0
-    if (index < tracks.length - 1) {
-      shouldAutoplay.current = true
-      setIndex(value => value + 1)
+    if (repeatMode === 'one') {
+      const audio = audioRef.current
+      if (audio) {
+        audio.currentTime = 0
+        void audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false))
+      }
       return
     }
-    setIsPlaying(false)
+    nextTrack()
   }
 
   return (
@@ -99,6 +140,7 @@ export function QuranPlayerProvider({ children }: { children: React.ReactNode })
               <span>{currentTrack.reciterName}</span>
             </div>
           </div>
+          <button className="quran-player-toggle" type="button" aria-label="الآية السابقة" onClick={previousTrack}><SkipBack size={16} /></button>
           <audio
             ref={audioRef}
             controls
@@ -129,6 +171,8 @@ export function QuranPlayerProvider({ children }: { children: React.ReactNode })
             if (audio.paused) void audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false))
             else audio.pause()
           }}>{isPlaying ? <Pause size={17} /> : <Play size={17} />}</button>
+          <button className="quran-player-toggle" type="button" aria-label="الآية التالية" onClick={nextTrack}><SkipForward size={16} /></button>
+          <button className={`quran-player-toggle ${repeatMode !== 'off' ? 'is-active' : ''}`} type="button" aria-label={`تكرار ${repeatMode === 'off' ? 'متوقف' : repeatMode === 'one' ? 'الآية الحالية' : 'السورة'}`} aria-pressed={repeatMode !== 'off'} onClick={cycleRepeat}><Repeat size={16} /><span className="sr-only">{repeatMode === 'one' ? '1' : repeatMode === 'all' ? 'الكل' : ''}</span></button>
           <button className="quran-player-close" type="button" aria-label="Close Quran player" onClick={() => {
             audioRef.current?.pause()
             setTracks([])

@@ -1,23 +1,47 @@
 import { NextResponse } from 'next/server'
-import { isQuranTafsir } from '@/lib/quran/catalog'
+import { quranTafsirs } from '@/lib/quran/catalog'
+
+function toPlainText(value: string) {
+  return value
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|h[1-6]|li|div|blockquote)>/gi, '\n\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n\s*\n/g, '\n\n')
+    .trim()
+}
 
 export async function GET(request: Request, context: { params: Promise<{ ayah: string }> }) {
   const { ayah } = await context.params
   const number = Number(ayah)
   const edition = new URL(request.url).searchParams.get('edition') ?? 'ar.muyassar'
+  const tafsir = quranTafsirs.find(item => item.identifier === edition)
   if (!Number.isInteger(number) || number < 1 || number > 6236) {
     return NextResponse.json({ error: 'Ayah number must be between 1 and 6236.' }, { status: 400 })
   }
-  if (!isQuranTafsir(edition)) return NextResponse.json({ error: 'Unsupported tafsir edition.' }, { status: 400 })
+  if (!tafsir) return NextResponse.json({ error: 'Unsupported tafsir edition.' }, { status: 400 })
 
   try {
-    const response = await fetch(`https://api.alquran.cloud/v1/ayah/${number}/${encodeURIComponent(edition)}`, { next: { revalidate: 86400 } })
+    const response = await fetch(`https://api.quran.com/api/v4/tafsirs/${tafsir.resourceId}/by_ayah/${number}`, { next: { revalidate: 86400 } })
     if (!response.ok) throw new Error('Tafsir source unavailable')
     const payload = await response.json()
-    return NextResponse.json({ text: payload.data.text, source: payload.data.edition.name }, {
-      headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
-    })
+    const text = typeof payload.tafsir?.text === 'string' ? toPlainText(payload.tafsir.text) : ''
+    if (!text) throw new Error('Tafsir text is empty')
+    return NextResponse.json({
+      text: text.slice(0, 8000),
+      source: payload.tafsir.resource_name || tafsir.name,
+      sourceUrl: `https://quran.com/tafsirs/${tafsir.resourceId}`,
+      isExcerpt: text.length > 8000,
+    }, { headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' } })
   } catch {
-    return NextResponse.json({ error: 'Unable to load this tafsir right now.' }, { status: 503 })
+    return NextResponse.json({ error: 'Unable to load this verified tafsir right now.' }, { status: 503 })
   }
 }

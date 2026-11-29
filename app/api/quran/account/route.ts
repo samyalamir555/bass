@@ -10,6 +10,7 @@ import {
   quranKhatmas,
   quranMemorization,
   quranReadingProgress,
+  quranReflections,
   quranSettings,
 } from '@/lib/db/schema'
 import { isQuranReciter, isQuranTafsir, isQuranTranslation } from '@/lib/quran/catalog'
@@ -37,13 +38,14 @@ export async function GET() {
   const userId = await getUserId()
   if (!userId) return NextResponse.json({ error: 'Sign in to sync your Quran library.' }, { status: 401 })
 
-  const [bookmarks, progress, memorization, khatmas, activity, settings] = await Promise.all([
+  const [bookmarks, progress, memorization, khatmas, activity, settings, reflections] = await Promise.all([
     db.select().from(quranBookmarks).where(eq(quranBookmarks.userId, userId)).orderBy(desc(quranBookmarks.createdAt)).limit(500),
     db.select().from(quranReadingProgress).where(eq(quranReadingProgress.userId, userId)).limit(1),
     db.select().from(quranMemorization).where(eq(quranMemorization.userId, userId)).orderBy(desc(quranMemorization.updatedAt)).limit(250),
     db.select().from(quranKhatmas).where(eq(quranKhatmas.userId, userId)).orderBy(desc(quranKhatmas.createdAt)).limit(50),
     db.select().from(quranActivity).where(eq(quranActivity.userId, userId)).orderBy(desc(quranActivity.activityDate)).limit(90),
     db.select().from(quranSettings).where(eq(quranSettings.userId, userId)).limit(1),
+    db.select().from(quranReflections).where(eq(quranReflections.userId, userId)).orderBy(desc(quranReflections.updatedAt)).limit(100),
   ])
 
   return NextResponse.json({
@@ -53,6 +55,7 @@ export async function GET() {
     khatmas,
     activity,
     settings: settings[0] ?? null,
+    reflections,
   }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
@@ -70,11 +73,33 @@ export async function POST(request: Request) {
   if (body.type === 'bookmark') {
     const surahNumber = integer(body.surahNumber, 1, 114)
     const ayahNumber = integer(body.ayahNumber, 1, 286)
-    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : null
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : null
+    const collection = typeof body.collection === 'string' ? body.collection.trim().slice(0, 60) || 'المفضلة' : 'المفضلة'
     if (surahNumber === null || ayahNumber === null) return NextResponse.json({ error: 'Invalid ayah reference.' }, { status: 400 })
     const id = randomUUID()
-    await db.insert(quranBookmarks).values({ id, userId, surahNumber, ayahNumber, note }).onConflictDoNothing()
+    await db.insert(quranBookmarks).values({ id, userId, surahNumber, ayahNumber, note, collection }).onConflictDoUpdate({
+      target: [quranBookmarks.userId, quranBookmarks.surahNumber, quranBookmarks.ayahNumber],
+      set: { collection, ...(typeof body.note === 'string' ? { note } : {}) },
+    })
     return NextResponse.json({ ok: true, id }, { status: 201 })
+  }
+
+  if (body.type === 'reflection') {
+    const id = typeof body.id === 'string' && body.id.length <= 80 ? body.id : null
+    const surahNumber = integer(body.surahNumber, 1, 114)
+    const ayahNumber = body.ayahNumber === null || body.ayahNumber === undefined ? null : integer(body.ayahNumber, 1, 286)
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : ''
+    const reflectionBody = typeof body.body === 'string' ? body.body.trim().slice(0, 5000) : ''
+    if (surahNumber === null || (body.ayahNumber !== null && body.ayahNumber !== undefined && ayahNumber === null) || !title || !reflectionBody) {
+      return NextResponse.json({ error: 'Enter a title and reflection with a valid Quran reference.' }, { status: 400 })
+    }
+    if (id) {
+      await db.update(quranReflections).set({ surahNumber, ayahNumber, title, body: reflectionBody, updatedAt: now }).where(and(eq(quranReflections.id, id), eq(quranReflections.userId, userId)))
+      return NextResponse.json({ ok: true, id })
+    }
+    const newId = randomUUID()
+    await db.insert(quranReflections).values({ id: newId, userId, surahNumber, ayahNumber, title, body: reflectionBody, createdAt: now, updatedAt: now })
+    return NextResponse.json({ ok: true, id: newId }, { status: 201 })
   }
 
   if (body.type === 'progress') {
@@ -132,9 +157,11 @@ export async function POST(request: Request) {
     const reciter = typeof body.reciter === 'string' && isQuranReciter(body.reciter) ? body.reciter : 'ar.alafasy'
     const dailyPageGoal = integer(body.dailyPageGoal, 1, 604) ?? 20
     const fontScale = integer(body.fontScale, 75, 200) ?? 100
-    await db.insert(quranSettings).values({ userId, translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, updatedAt: now }).onConflictDoUpdate({
+    const lineSpacing = integer(body.lineSpacing, 150, 260) ?? 200
+    const fontFamily = body.fontFamily === 'naskh' ? 'naskh' : 'amiri'
+    await db.insert(quranSettings).values({ userId, translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily, updatedAt: now }).onConflictDoUpdate({
       target: quranSettings.userId,
-      set: { translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, updatedAt: now },
+      set: { translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily, updatedAt: now },
     })
     return NextResponse.json({ ok: true })
   }
@@ -221,6 +248,8 @@ export async function DELETE(request: Request) {
     await db.delete(quranMemorization).where(and(eq(quranMemorization.id, body.id), eq(quranMemorization.userId, userId)))
   } else if (body.type === 'khatma') {
     await db.delete(quranKhatmas).where(and(eq(quranKhatmas.id, body.id), eq(quranKhatmas.userId, userId)))
+  } else if (body.type === 'reflection') {
+    await db.delete(quranReflections).where(and(eq(quranReflections.id, body.id), eq(quranReflections.userId, userId)))
   } else {
     return NextResponse.json({ error: 'Unsupported Quran item.' }, { status: 400 })
   }

@@ -67,8 +67,20 @@ export const quranBookmarks = pgTable('quran_bookmarks', {
   surahNumber: integer('surahNumber').notNull(),
   ayahNumber: integer('ayahNumber').notNull(),
   note: text('note'),
+  collection: text('collection').notNull().default('المفضلة'),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
 }, table => [unique().on(table.userId, table.surahNumber, table.ayahNumber)])
+
+export const quranReflections = pgTable('quran_reflections', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  surahNumber: integer('surahNumber').notNull(),
+  ayahNumber: integer('ayahNumber'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+})
 
 export const quranReadingProgress = pgTable('quran_reading_progress', {
   userId: text('userId').primaryKey(),
@@ -119,5 +131,7 @@ export const quranSettings = pgTable('quran_settings', {
   reciter: text('reciter').notNull().default('ar.alafasy'),
   dailyPageGoal: integer('dailyPageGoal').notNull().default(20),
   fontScale: integer('fontScale').notNull().default(100),
+  lineSpacing: integer('linespacing').notNull().default(200),
+  fontFamily: text('fontfamily').notNull().default('amiri'),
   updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 })

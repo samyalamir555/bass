@@ -14,12 +14,10 @@ export const quranTranslations = [
 ] as const
 
 export const quranTafsirs = [
-  { identifier: 'ar.muyassar', name: 'تفسير الميسر', source: 'King Fahad Quran Complex' },
-  { identifier: 'ar.jalalayn', name: 'تفسير الجلالين', source: 'Jalal ad-Din al-Mahalli and Jalal ad-Din as-Suyuti' },
-  { identifier: 'ar.qurtubi', name: 'تفسير القرطبي', source: 'Tafseer Al Qurtubi' },
-  { identifier: 'ar.miqbas', name: 'تنوير المقباس من تفسير بن عباس', source: 'Tafseer Tanwir al-Miqbas' },
-  { identifier: 'ar.waseet', name: 'التفسير الوسيط', source: 'Tafseer Al-Waseet' },
-  { identifier: 'ar.baghawi', name: 'تفسير البغوي', source: 'Tafseer Al-Baghawi' },
+  { identifier: 'ar.muyassar', resourceId: 16, name: 'التفسير الميسر', source: 'Quran.com · التفسير الميسر' },
+  { identifier: 'ar.ibnkathir', resourceId: 14, name: 'تفسير ابن كثير', source: 'Quran.com · ابن كثير' },
+  { identifier: 'ar.tabari', resourceId: 15, name: 'تفسير الطبري', source: 'Quran.com · الطبري' },
+  { identifier: 'ar.qurtubi', resourceId: 90, name: 'تفسير القرطبي', source: 'Quran.com · القرطبي' },
 ] as const
 
 export const quranReciters = [

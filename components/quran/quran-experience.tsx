@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { useRouter } from 'next/navigation'
 import {
-  ArrowLeft, ArrowUp, Bookmark, BookOpen, Check, ChevronDown, Copy, Globe2, Headphones,
-  Heart, Languages, LogIn, Moon, Play, Search, Settings2, Share2, Sparkles, Sun, X,
+  ArrowLeft, ArrowRight, ArrowUp, Bookmark, BookOpen, Check, ChevronDown, Copy, Download, Globe2, Headphones,
+  Heart, Languages, LogIn, Maximize2, Moon, Play, Search, Settings2, Share2, Sparkles, Sun, X,
 } from 'lucide-react'
 import { useSession } from '@/lib/auth-client'
 import QuranActivityChart from '@/components/quran/activity-chart'
+import QuranStudyLibrary from '@/components/quran/quran-study-library'
 import { isQuranLocale, quranCopy, quranExtraCopy, quranLocales, type QuranLocale } from '@/lib/quran/i18n'
 import { quranReciters, quranTafsirs, quranTranslations } from '@/lib/quran/catalog'
 import { useQuranPlayer, type QuranTrack } from '@/components/quran/quran-player'
@@ -29,10 +30,13 @@ type Ayah = {
   juz?: number
   page?: number
   sajda?: boolean | { id: number }
+  hizbQuarter?: number
   audio?: string
+  surah?: SurahInfo
 }
 
 type SurahData = SurahInfo & { ayahs: Ayah[]; edition?: { identifier: string; name: string; englishName: string; language?: string } }
+type PageData = { number: number; ayahs: (Ayah & { surah: SurahInfo })[] }
 type DailyAyah = Ayah & { surah: SurahInfo; translation: string; translationSource: string }
 type SearchResult = { number: number; numberInSurah: number; text: string; surah: SurahInfo }
 type QuranDivision = {
@@ -47,25 +51,53 @@ type QuranDivision = {
 }
 type QuranStructure = { juzs: QuranDivision[]; hizbs: QuranDivision[]; quarters: QuranDivision[]; totalPages: number; totalAyahs: number }
 type QuranAccount = {
-  bookmarks: { id: string; surahNumber: number; ayahNumber: number; note: string | null; createdAt: string }[]
+  bookmarks: { id: string; surahNumber: number; ayahNumber: number; note: string | null; collection: string; createdAt: string }[]
+  reflections: { id: string; surahNumber: number; ayahNumber: number | null; title: string; body: string; createdAt: string; updatedAt: string }[]
   progress: { surahNumber: number; ayahNumber: number; updatedAt: string } | null
   memorization: { id: string; surahNumber: number; startAyah: number; endAyah: number; mastery: number; status: string; updatedAt: string }[]
   khatmas: { id: string; name: string; startDate: string; targetDate: string; currentPage: number; completedAt: string | null; createdAt: string }[]
   activity: { activityDate: string; pagesRead: number; ayahsRead: number; listeningSeconds: number }[]
-  settings: { translationEdition: string; tafsirEdition: string; reciter: string; dailyPageGoal: number; fontScale: number } | null
+  settings: { translationEdition: string; tafsirEdition: string; reciter: string; dailyPageGoal: number; fontScale: number; lineSpacing: number; fontFamily: string } | null
 }
 
 type QuranExperienceProps = {
   initialLocale: QuranLocale
   initialTheme: 'light' | 'dark'
   initialSurah: number
+  initialAyah: number | null
 }
 
+const quranCacheName = 'basseera-quran-public-v1'
+
 const fetcher = async (url: string) => {
-  const response = await fetch(url)
-  const payload = await response.json()
-  if (!response.ok) throw new Error(payload.error || 'Unable to load Quran data.')
-  return payload
+  const cacheable = url.startsWith('/api/quran/') && !url.startsWith('/api/quran/account')
+  const cacheKey = typeof window === 'undefined' ? null : new Request(new URL(url, window.location.origin))
+  try {
+    const response = await fetch(url)
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}))
+      throw new Error(payload.error || 'Unable to load Quran data.')
+    }
+    if (cacheable && cacheKey && 'caches' in window) {
+      try {
+        const cache = await window.caches.open(quranCacheName)
+        await cache.put(cacheKey, response.clone())
+      } catch {
+        // The public network response remains usable when browser offline storage is unavailable.
+      }
+    }
+    return await response.json()
+  } catch (error) {
+    if (cacheable && cacheKey && typeof window !== 'undefined' && 'caches' in window) {
+      try {
+        const cached = await window.caches.match(cacheKey)
+        if (cached) return cached.json()
+      } catch {
+        // Keep the original network error if cache lookup is unavailable.
+      }
+    }
+    throw error
+  }
 }
 
 const normalize = (value: string) => value.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').toLocaleLowerCase()
@@ -92,11 +124,11 @@ const quranStudies = [
   'مخارج الحروف وصفاتها', 'المدود والقلقلة', 'مواضع سجود التلاوة',
 ]
 
-export default function QuranExperience({ initialLocale, initialTheme, initialSurah }: QuranExperienceProps) {
+export default function QuranExperience({ initialLocale, initialTheme, initialSurah, initialAyah }: QuranExperienceProps) {
   const router = useRouter()
   const { data: sessionData } = useSession()
   const user = sessionData?.user
-  const { playQueue } = useQuranPlayer()
+  const { playQueue, currentTrack } = useQuranPlayer()
   const [locale, setLocale] = useState<QuranLocale>(initialLocale)
   const [theme, setTheme] = useState(initialTheme)
   const localeInfo = quranLocales.find(item => item.code === locale) ?? quranLocales[0]
@@ -105,20 +137,30 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   const direction = localeInfo.direction
   const numberFormat = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const [surahNumber, setSurahNumber] = useState(initialSurah)
+  const [pageMode, setPageMode] = useState(false)
+  const [pageNumber, setPageNumber] = useState(1)
   const [translationEdition, setTranslationEdition] = useState<string>(localeInfo.translation)
   const [tafsirEdition, setTafsirEdition] = useState('ar.muyassar')
   const [reciter, setReciter] = useState('ar.alafasy')
   const [fontScale, setFontScale] = useState(100)
+  const [lineSpacing, setLineSpacing] = useState(200)
+  const [fontFamily, setFontFamily] = useState<'amiri' | 'naskh'>('amiri')
   const [dailyPageGoal, setDailyPageGoal] = useState(20)
   const [showTranslation, setShowTranslation] = useState(initialLocale !== 'ar')
+  const [focusMode, setFocusMode] = useState(false)
+  const [bookmarkNote, setBookmarkNote] = useState('')
+  const [bookmarkCollection, setBookmarkCollection] = useState('المفضلة')
+  const [bookmarkFilter, setBookmarkFilter] = useState('all')
+  const [reflectionTitle, setReflectionTitle] = useState('')
+  const [reflectionBody, setReflectionBody] = useState('')
+  const [editingReflectionId, setEditingReflectionId] = useState<string | null>(null)
   const [searchText, setSearchText] = useState('')
   const [searchEdition, setSearchEdition] = useState('quran-uthmani')
   const [surahFilter, setSurahFilter] = useState('')
   const [surahSort, setSurahSort] = useState<'order' | 'name'>('order')
   const [divisionMode, setDivisionMode] = useState<'juzs' | 'hizbs' | 'quarters'>('juzs')
   const [selectedAyah, setSelectedAyah] = useState<Ayah | null>(null)
-  const [visibleAyahCount, setVisibleAyahCount] = useState(30)
-  const [pendingAyah, setPendingAyah] = useState<{ surahNumber: number; ayahNumber: number } | null>(null)
+  const [pendingAyah, setPendingAyah] = useState<{ surahNumber: number; ayahNumber: number } | null>(initialAyah ? { surahNumber: initialSurah, ayahNumber: initialAyah } : null)
   const [audioRequest, setAudioRequest] = useState<{ surahNumber: number; ayahNumber: number } | null>(null)
   const [memoryStart, setMemoryStart] = useState(1)
   const [memoryEnd, setMemoryEnd] = useState(1)
@@ -128,6 +170,7 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState('')
   const toastTimer = useRef<number | null>(null)
+  const progressTimer = useRef<number | null>(null)
   const settingsApplied = useRef(false)
 
   const { data: surahs, error: surahsError } = useSWR<SurahInfo[]>('/api/quran/surahs', fetcher)
@@ -135,11 +178,15 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   const { data: dailyAyah } = useSWR<DailyAyah>(`/api/quran/daily?edition=${translationEdition}`, fetcher)
   const { data: surah, error: surahError } = useSWR<SurahData>(`/api/quran/${surahNumber}`, fetcher)
   const { data: translation } = useSWR<SurahData>(showTranslation ? `/api/quran/${surahNumber}?edition=${translationEdition}` : null, fetcher)
+  const pageKey = pageMode ? `/api/quran/page/${pageNumber}` : null
+  const translatedPageKey = pageMode && showTranslation ? `/api/quran/page/${pageNumber}?edition=${translationEdition}` : null
+  const { data: readerPage, error: readerPageError } = useSWR<PageData>(pageKey, fetcher)
+  const { data: translatedPage } = useSWR<PageData>(translatedPageKey, fetcher)
   const audioKey = audioRequest ? `/api/quran/${audioRequest.surahNumber}?edition=${reciter}` : null
   const { data: audioSurah } = useSWR<SurahData>(audioKey, fetcher)
   const tafsirKey = selectedAyah ? `/api/tafsir/${selectedAyah.number}?edition=${tafsirEdition}` : null
-  const { data: tafsir, isLoading: tafsirLoading } = useSWR<{ text: string; source: string }>(tafsirKey, fetcher)
-  const searchKey = searchText.trim().length >= 2 ? `/api/quran/search?q=${encodeURIComponent(searchText.trim())}&edition=${searchEdition}` : null
+  const { data: tafsir, isLoading: tafsirLoading } = useSWR<{ text: string; source: string; sourceUrl: string; isExcerpt?: boolean }>(tafsirKey, fetcher)
+  const searchKey = searchText.trim().length >= 2 ? `/api/quran/search?q=${encodeURIComponent(searchText.trim())}&edition=${searchEdition}&surah=${surahNumber}` : null
   const { data: searchResults, error: searchError } = useSWR<SearchResult[]>(searchKey, fetcher)
   const { data: account, error: accountError, mutate: mutateAccount } = useSWR<QuranAccount>(user ? '/api/quran/account' : null, fetcher)
   const { data: favoritesData, mutate: mutateFavorites } = useSWR<{ items: { itemType: string; itemKey: string }[] }>(user ? '/api/favorites' : null, fetcher)
@@ -151,6 +198,31 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(''), 2800)
   }, [])
+
+  const saveReadingPosition = (targetSurah: number, targetAyah: number) => {
+    document.cookie = `basseera-quran-position=${targetSurah}:${targetAyah}; Path=/; Max-Age=31536000; SameSite=Lax`
+    if (!user) return
+    if (progressTimer.current) window.clearTimeout(progressTimer.current)
+    progressTimer.current = window.setTimeout(() => {
+      void fetch('/api/quran/account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'progress', surahNumber: targetSurah, ayahNumber: targetAyah }),
+      }).then(response => {
+        if (response.ok) void mutateAccount()
+      }).catch(() => undefined)
+    }, 500)
+  }
+
+  const selectAyah = (ayah: Ayah, targetSurah = ayah.surah?.number ?? surahNumber) => {
+    setSelectedAyah(ayah)
+    setSurahNumber(targetSurah)
+    if (ayah.page) setPageNumber(ayah.page)
+    const saved = account?.bookmarks.find(item => item.surahNumber === targetSurah && item.ayahNumber === ayah.numberInSurah)
+    setBookmarkNote(saved?.note ?? '')
+    setBookmarkCollection(saved?.collection ?? 'المفضلة')
+    saveReadingPosition(targetSurah, ayah.numberInSurah)
+  }
 
   useEffect(() => {
     document.documentElement.lang = locale
@@ -166,16 +238,26 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
     setReciter(saved.reciter)
     setDailyPageGoal(saved.dailyPageGoal)
     setFontScale(saved.fontScale)
+    setLineSpacing(saved.lineSpacing)
+    setFontFamily(saved.fontFamily === 'naskh' ? 'naskh' : 'amiri')
     settingsApplied.current = true
   }, [account?.settings])
 
   useEffect(() => {
     if (!pendingAyah || surah?.number !== pendingAyah.surahNumber) return
     const ayah = surah.ayahs.find(item => item.numberInSurah === pendingAyah.ayahNumber)
-    if (ayah) setSelectedAyah(ayah)
+    if (ayah) selectAyah(ayah, pendingAyah.surahNumber)
     setPendingAyah(null)
     document.getElementById('quran-reader')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [pendingAyah, surah])
+
+  useEffect(() => {
+    if (!pageMode || !readerPage?.ayahs[0]) return
+    const firstAyah = readerPage.ayahs[0]
+    setPageNumber(readerPage.number)
+    if (firstAyah.surah.number !== surahNumber) setSurahNumber(firstAyah.surah.number)
+    saveReadingPosition(firstAyah.surah.number, firstAyah.numberInSurah)
+  }, [pageMode, readerPage])
 
   useEffect(() => {
     if (!audioRequest || audioSurah?.number !== audioRequest.surahNumber) return
@@ -199,6 +281,10 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   }, [surahs, surahFilter, surahSort, locale])
 
   const divisionItems = structure?.[divisionMode] ?? []
+  const readerAyahs = pageMode ? readerPage?.ayahs ?? [] : surah?.ayahs ?? []
+  const readerTranslationAyahs = pageMode ? translatedPage?.ayahs : translation?.ayahs
+  const bookmarkCollections = [...new Set(account?.bookmarks.map(item => item.collection) ?? ['المفضلة'])]
+  const filteredBookmarks = account?.bookmarks.filter(item => bookmarkFilter === 'all' || item.collection === bookmarkFilter) ?? []
   const todayKey = localDateKey(new Date())
   const currentPosition = account?.progress
     ? (surahs?.filter(item => item.number < account.progress!.surahNumber).reduce((total, item) => total + item.numberOfAyahs, 0) ?? 0) + account.progress.ayahNumber
@@ -250,7 +336,16 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
 
   const openSurah = (number: number) => {
     setSurahNumber(number)
-    setVisibleAyahCount(30)
+    setPageMode(false)
+    setSelectedAyah(null)
+    setPendingAyah(null)
+    document.getElementById('quran-reader')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const openPage = (number: number) => {
+    const nextPage = Math.min(604, Math.max(1, Math.round(number)))
+    setPageNumber(nextPage)
+    setPageMode(true)
     setSelectedAyah(null)
     setPendingAyah(null)
     document.getElementById('quran-reader')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -258,9 +353,10 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
 
   const openReference = (number: number, ayahNumber: number) => {
     setSurahNumber(number)
-    setVisibleAyahCount(Math.max(30, ayahNumber))
+    setPageMode(false)
     setPendingAyah({ surahNumber: number, ayahNumber })
     setSelectedAyah(null)
+    saveReadingPosition(number, ayahNumber)
   }
 
   const handleLocaleChange = (nextValue: string) => {
@@ -281,9 +377,10 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
     document.cookie = `basseera-theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax`
   }
 
-  const copyAyah = async (ayah: Ayah, surahName: string) => {
+  const copyAyah = async (ayah: Ayah, surahName: string, withoutDiacritics = false) => {
     try {
-      await navigator.clipboard.writeText(`${ayah.text} — ${surahName} ${ayah.numberInSurah}`)
+      const text = withoutDiacritics ? ayah.text.replace(/[\u064B-\u065F\u0670\u0640]/g, '') : ayah.text
+      await navigator.clipboard.writeText(`${text} — ${surahName} ${ayah.numberInSurah}`)
       notify(copy.copy)
     } catch {
       notify('Clipboard access is unavailable in this browser.')
@@ -302,14 +399,14 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
     }
   }
 
-  const toggleBookmark = async (ayah: Ayah) => {
-    const existing = account?.bookmarks.find(item => item.surahNumber === surahNumber && item.ayahNumber === ayah.numberInSurah)
+  const toggleBookmark = async (ayah: Ayah, targetSurah = ayah.surah?.number ?? surahNumber) => {
+    const existing = account?.bookmarks.find(item => item.surahNumber === targetSurah && item.ayahNumber === ayah.numberInSurah)
     if (existing) {
       const removed = await persist({ type: 'bookmark', id: existing.id }, 'DELETE')
       if (removed) notify(copy.removeBookmark)
       return
     }
-    const saved = await persist({ type: 'bookmark', surahNumber, ayahNumber: ayah.numberInSurah })
+    const saved = await persist({ type: 'bookmark', surahNumber: targetSurah, ayahNumber: ayah.numberInSurah })
     if (saved) notify(copy.bookmark)
   }
 
@@ -331,10 +428,10 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
     }
   }
 
-  const markRead = async (ayah: Ayah) => {
+  const markRead = async (ayah: Ayah, targetSurah = ayah.surah?.number ?? surahNumber) => {
     const saved = await persist({
       type: 'read',
-      surahNumber,
+      surahNumber: targetSurah,
       ayahNumber: ayah.numberInSurah,
       pageNumber: ayah.page,
       activityDate: todayKey,
@@ -344,9 +441,9 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
   }
 
   const markCurrentPage = async () => {
-    const pageNumber = selectedAyah?.page ?? surah?.ayahs[0]?.page
-    if (!pageNumber) return notify(copy.noResults)
-    const saved = await persist({ type: 'page', pageNumber, activityDate: todayKey, khatmaId: activeKhatma?.id })
+    const currentPage = pageMode ? pageNumber : selectedAyah?.page ?? surah?.ayahs[0]?.page
+    if (!currentPage) return notify(copy.noResults)
+    const saved = await persist({ type: 'page', pageNumber: currentPage, activityDate: todayKey, khatmaId: activeKhatma?.id })
     if (saved) notify(extraCopy.markPageRead)
   }
 
@@ -379,20 +476,81 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
     }
   }
 
+  const submitReflection = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const saved = await persist({
+      type: 'reflection',
+      id: editingReflectionId ?? undefined,
+      surahNumber,
+      ayahNumber: selectedAyah?.numberInSurah ?? null,
+      title: reflectionTitle,
+      body: reflectionBody,
+    })
+    if (saved) {
+      setEditingReflectionId(null)
+      setReflectionTitle('')
+      setReflectionBody('')
+      notify('حُفظت وقفتك التدبرية.')
+    }
+  }
+
+  const editReflection = (reflection: QuranAccount['reflections'][number]) => {
+    setEditingReflectionId(reflection.id)
+    setReflectionTitle(reflection.title)
+    setReflectionBody(reflection.body)
+    openReference(reflection.surahNumber, reflection.ayahNumber ?? 1)
+  }
+
+  const saveAyahNote = async () => {
+    if (!selectedAyah) return
+    const saved = await persist({
+      type: 'bookmark',
+      surahNumber: selectedAyah.surah?.number ?? surahNumber,
+      ayahNumber: selectedAyah.numberInSurah,
+      note: bookmarkNote,
+      collection: bookmarkCollection,
+    })
+    if (saved) notify('حُفظت الملاحظة في مجموعتك.')
+  }
+
+  const downloadForOffline = async () => {
+    if (!('caches' in window)) return notify('ميزة القراءة دون اتصال غير متاحة في هذا المتصفح.')
+    const urls = pageMode
+      ? [`/api/quran/page/${pageNumber}`, ...(showTranslation ? [`/api/quran/page/${pageNumber}?edition=${translationEdition}`] : [])]
+      : [`/api/quran/${surahNumber}`, ...(showTranslation ? [`/api/quran/${surahNumber}?edition=${translationEdition}`] : [])]
+    try {
+      const cache = await window.caches.open(quranCacheName)
+      await Promise.all(urls.map(async url => {
+        const response = await fetch(url)
+        if (!response.ok) throw new Error('تعذر تنزيل بيانات الصفحة.')
+        await cache.put(new Request(new URL(url, window.location.origin)), response.clone())
+      }))
+      notify('أصبحت القراءة المحددة متاحة دون اتصال.')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'تعذر تجهيز القراءة دون اتصال.')
+    }
+  }
+
+  const toggleFullscreen = async () => {
+    const reader = document.getElementById('quran-reader')
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else if (reader?.requestFullscreen) await reader.requestFullscreen()
+  }
+
   const saveSettings = async () => {
-    const saved = await persist({ type: 'settings', translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale })
+    const saved = await persist({ type: 'settings', translationEdition, tafsirEdition, reciter, dailyPageGoal, fontScale, lineSpacing, fontFamily })
     if (saved) notify(copy.save)
   }
 
-  const requestAudio = (ayahNumber = 1) => setAudioRequest({ surahNumber, ayahNumber })
+  const requestAudio = (ayahNumber = 1, targetSurah = surahNumber) => setAudioRequest({ surahNumber: targetSurah, ayahNumber })
   const dailySurahName = dailyAyah?.surah.name ?? ''
   const todayProgress = Math.min(100, Math.round((pagesToday / Math.max(dailyPageGoal, 1)) * 100))
   const activeKhatmaProgress = activeKhatma ? Math.min(100, Math.round((activeKhatma.currentPage / 604) * 100)) : 0
-  const currentSurahName = surah?.name ?? `Surah ${surahNumber}`
+  const currentSurahName = selectedAyah?.surah?.name ?? (pageMode ? readerPage?.ayahs[0]?.surah.name : surah?.name) ?? `Surah ${surahNumber}`
   const localeFormatter = (value: number) => numberFormat.format(value)
 
   return (
-    <main className="quran-platform" dir={direction} lang={locale}>
+    <main className={`quran-platform${focusMode ? ' is-focus-mode' : ''}`} dir={direction} lang={locale}>
       <header className="quran-topbar">
         <a className="quran-brand" href="/" aria-label="Basseera home"><span className="quran-brand-mark">ب</span><span>بصيرة</span></a>
         <nav className="quran-nav" aria-label="Quran sections">
@@ -522,49 +680,83 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
             <button className="quran-play-surah" type="button" onClick={() => requestAudio()} disabled={Boolean(audioRequest)}><Play size={15} />{audioRequest ? copy.loading : copy.play}</button>
           </div>
 
+          <div className="quran-page-controls" aria-label="التنقل بين صفحات المصحف">
+            <button type="button" aria-label="الصفحة السابقة" disabled={!pageMode || pageNumber <= 1} onClick={() => openPage(pageNumber - 1)}><ArrowRight aria-hidden="true" />السابق</button>
+            <button type="button" aria-label="الصفحة التالية" disabled={!pageMode || pageNumber >= 604} onClick={() => openPage(pageNumber + 1)}>التالي<ArrowLeft aria-hidden="true" /></button>
+            <label><span>رقم الصفحة</span><input type="number" min="1" max="604" value={pageNumber} onChange={event => setPageNumber(Math.min(604, Math.max(1, Number(event.target.value) || 1)))} /></label>
+            <button type="button" onClick={() => openPage(pageNumber)}>انتقال</button>
+            <button type="button" className={pageMode ? 'is-on' : ''} aria-pressed={pageMode} onClick={() => pageMode ? setPageMode(false) : openPage(selectedAyah?.page ?? surah?.ayahs[0]?.page ?? 1)}>{pageMode ? 'عرض السورة' : 'عرض صفحة المصحف'}</button>
+            <button type="button" className="quran-toggle-button" aria-pressed={focusMode} onClick={() => setFocusMode(value => !value)}>{focusMode ? 'إنهاء التركيز' : 'وضع التركيز'}</button>
+            <button type="button" className="quran-toggle-button" onClick={() => void toggleFullscreen()}><Maximize2 aria-hidden="true" />ملء الشاشة</button>
+            <button type="button" className="quran-toggle-button" onClick={() => void downloadForOffline()}><Download aria-hidden="true" />دون اتصال</button>
+          </div>
+
           <div className="quran-surah-heading">
-            <div><span className="quran-small-label">{surah?.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · {surah ? localeFormatter(surah.numberOfAyahs) : '—'} {copy.verses}</span><h3>{currentSurahName}</h3><span className="quran-surah-english">{surah?.englishName} · {surah?.englishNameTranslation}</span></div>
+            <div><span className="quran-small-label">{pageMode ? `الصفحة ${localeFormatter(pageNumber)} · ` : ''}{(pageMode ? readerPage?.ayahs[0]?.surah.revelationType : surah?.revelationType) === 'Meccan' ? 'مكية' : 'مدنية'} · {pageMode ? readerPage?.ayahs.length ?? '—' : surah?.numberOfAyahs ?? '—'} {copy.verses}</span><h3>{currentSurahName}</h3><span className="quran-surah-english">{pageMode ? readerPage?.ayahs[0]?.surah.englishName : surah?.englishName} · {pageMode ? readerPage?.ayahs[0]?.surah.englishNameTranslation : surah?.englishNameTranslation}</span></div>
             <div className="quran-surah-heading-actions"><button className={`quran-text-button ${isCurrentSurahFavorite ? 'is-favorite' : ''}`} type="button" aria-pressed={isCurrentSurahFavorite} onClick={() => void toggleSurahFavorite()}><Heart size={16} fill={isCurrentSurahFavorite ? 'currentColor' : 'none'} />{copy.bookmark}</button><button className="quran-text-button" type="button" onClick={() => setSettingsOpen(value => !value)}><Settings2 size={16} />{copy.settings}</button></div>
           </div>
 
           {settingsOpen && <div className="quran-settings-panel">
             <label><span>{copy.goal}</span><input type="number" min="1" max="604" value={dailyPageGoal} onChange={event => setDailyPageGoal(Math.min(604, Math.max(1, Number(event.target.value) || 1)))} /></label>
             <label><span>{copy.reader} · {extraCopy.fontSize}</span><input type="range" min="75" max="200" step="5" value={fontScale} onChange={event => setFontScale(Number(event.target.value))} /></label>
+            <label><span>المسافة بين السطور</span><input type="range" min="150" max="260" step="5" value={lineSpacing} onChange={event => setLineSpacing(Number(event.target.value))} /></label>
+            <label><span>نوع الخط</span><select value={fontFamily} onChange={event => setFontFamily(event.target.value as 'amiri' | 'naskh')}><option value="amiri">أميري</option><option value="naskh">خط بصيرة</option></select></label>
             <label><span>{copy.tafsir}</span><select value={tafsirEdition} onChange={event => setTafsirEdition(event.target.value)}>{quranTafsirs.map(item => <option key={item.identifier} value={item.identifier}>{item.name} · {item.source}</option>)}</select></label>
             <button className="quran-primary-button" type="button" onClick={() => void saveSettings()}>{copy.save}</button>
           </div>}
 
-          {surahError ? <p className="quran-error-message" role="alert">{copy.noResults}</p> : !surah ? <div className="quran-loading-panel">{copy.loading}</div> : <div className="quran-ayah-list">
-            {surah.ayahs.slice(0, visibleAyahCount).map((ayah, index) => {
-              const translationAyah = translation?.ayahs?.[index]
-              const isBookmarked = account?.bookmarks.some(item => item.surahNumber === surahNumber && item.ayahNumber === ayah.numberInSurah) ?? false
-              return (
-                <article className={`quran-ayah-card ${selectedAyah?.number === ayah.number ? 'is-selected' : ''}`} key={ayah.number}>
-                  <div className="quran-ayah-meta"><span>{localeFormatter(ayah.numberInSurah)}</span><span>{ayah.page ? `p. ${ayah.page}` : ''}{ayah.juz ? ` · Juz ${ayah.juz}` : ''}{ayah.sajda ? ' · سجدة' : ''}</span></div>
-                  <button className="quran-ayah-text" type="button" onClick={() => setSelectedAyah(ayah)} aria-pressed={selectedAyah?.number === ayah.number}>
-                    <span className="quran-arabic-text" lang="ar" dir="rtl" style={{ fontSize: `${Math.min(48, Math.max(20, 29 * fontScale / 100))}px` }}>{ayah.text}</span>
-                    <span className="quran-ornamental-ayah" aria-label={`Ayah ${ayah.numberInSurah}`}>۞ {localeFormatter(ayah.numberInSurah)}</span>
-                  </button>
-                  {showTranslation && <p className="quran-translation-text" lang={translation?.edition?.language ?? locale}>{translationAyah?.text ?? (translation ? '' : copy.loading)}</p>}
-                  <div className="quran-ayah-actions">
-                    <button type="button" onClick={() => setSelectedAyah(ayah)}><BookOpen size={14} />{copy.tafsir}</button>
-                    <button type="button" onClick={() => requestAudio(ayah.numberInSurah)}><Play size={14} />{copy.listen}</button>
-                    <button type="button" onClick={() => void toggleBookmark(ayah)} aria-pressed={isBookmarked}><Bookmark size={14} fill={isBookmarked ? 'currentColor' : 'none'} />{isBookmarked ? copy.removeBookmark : copy.bookmark}</button>
-                    <button type="button" onClick={() => void copyAyah(ayah, currentSurahName)}><Copy size={14} />{copy.copy}</button>
-                    <button type="button" onClick={() => void shareAyah(ayah, currentSurahName)}><Share2 size={14} />{copy.share}</button>
-                    <button type="button" onClick={() => void markRead(ayah)}><Check size={14} />{copy.markRead}</button>
-                  </div>
-                </article>
-              )
-            })}
-            {visibleAyahCount < surah.ayahs.length && <button className="quran-load-more" type="button" onClick={() => setVisibleAyahCount(count => Math.min(count + 30, surah.ayahs.length))}>{extraCopy.loadMore}</button>}
+          {pageMode && readerPageError ? <p className="quran-error-message" role="alert">{copy.noResults}</p> : pageMode && !readerPage ? <div className="quran-loading-panel">{copy.loading}</div> : !pageMode && surahError ? <p className="quran-error-message" role="alert">{copy.noResults}</p> : !pageMode && !surah ? <div className="quran-loading-panel">{copy.loading}</div> : <div className={`quran-mushaf-sheet${pageMode ? ' is-page' : ''}`}>
+            {pageMode && <div className="quran-mushaf-page-number">۞ {localeFormatter(pageNumber)} ۞</div>}
+            <div className="quran-mushaf-text" lang="ar" dir="rtl" style={{ fontSize: `${Math.min(48, Math.max(20, 29 * fontScale / 100))}px`, lineHeight: lineSpacing / 100, fontFamily: fontFamily === 'amiri' ? "'Amiri', serif" : "'Noto Sans Arabic', sans-serif" }}>
+              {readerAyahs.map((ayah, index) => {
+                const ayahSurahNumber = ayah.surah?.number ?? surahNumber
+                const ayahSurahName = ayah.surah?.name ?? currentSurahName
+                const translationAyah = readerTranslationAyahs?.[index]
+                const isBookmarked = account?.bookmarks.some(item => item.surahNumber === ayahSurahNumber && item.ayahNumber === ayah.numberInSurah) ?? false
+                const isPlaying = currentTrack?.surahNumber === ayahSurahNumber && currentTrack.ayahNumber === ayah.numberInSurah
+                const isSelected = selectedAyah?.number === ayah.number
+                const previousAyah = readerAyahs[index - 1]
+                return (
+                  <span className={`quran-verse-unit${isSelected ? ' is-selected' : ''}${isPlaying ? ' is-playing' : ''}`} key={ayah.number}>
+                    {pageMode && index > 0 && ayah.surah && previousAyah?.surah?.number !== ayah.surah.number && <span className="quran-page-surah-break">سورة {ayah.surah.name}</span>}
+                    <span className="quran-mushaf-verse" role="button" tabIndex={0} onClick={() => selectAyah(ayah, ayahSurahNumber)} onKeyDown={event => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        selectAyah(ayah, ayahSurahNumber)
+                      }
+                    }} aria-pressed={isSelected} aria-label={`${ayahSurahName}، ${copy.verses} ${localeFormatter(ayah.numberInSurah)} — ${copy.tafsir}`}>
+                      <span className="quran-arabic-text">{ayah.text}</span>
+                      <span className="quran-ornamental-ayah" aria-hidden="true">۞ {localeFormatter(ayah.numberInSurah)}</span>
+                    </span>
+                    <button className="quran-verse-tafsir" type="button" onClick={() => selectAyah(ayah, ayahSurahNumber)} aria-label={`${copy.tafsir}: ${ayahSurahName} ${localeFormatter(ayah.numberInSurah)}`} title={copy.tafsir}><BookOpen size={13} /><span>{copy.tafsir}</span></button>
+                    {showTranslation && <span className="quran-translation-text" lang={locale}>{translationAyah?.text ?? (readerTranslationAyahs ? '' : copy.loading)}</span>}
+                    {isSelected && <span className="quran-ayah-actions">
+                      <button type="button" onClick={() => selectAyah(ayah, ayahSurahNumber)}><BookOpen size={14} />{copy.tafsir}</button>
+                      <button type="button" onClick={() => requestAudio(ayah.numberInSurah, ayahSurahNumber)}><Play size={14} />{copy.listen}</button>
+                      <button type="button" onClick={() => void toggleBookmark(ayah, ayahSurahNumber)} aria-pressed={isBookmarked}><Bookmark size={14} fill={isBookmarked ? 'currentColor' : 'none'} />{isBookmarked ? copy.removeBookmark : copy.bookmark}</button>
+                      <button type="button" onClick={() => void copyAyah(ayah, ayahSurahName)}><Copy size={14} />{copy.copy}</button>
+                      <button type="button" onClick={() => void copyAyah(ayah, ayahSurahName, true)}><Copy size={14} />نسخ دون تشكيل</button>
+                      <button type="button" onClick={() => void shareAyah(ayah, ayahSurahName)}><Share2 size={14} />{copy.share}</button>
+                      <button type="button" onClick={() => void markRead(ayah, ayahSurahNumber)}><Check size={14} />{copy.markRead}</button>
+                    </span>}
+                  </span>
+                )
+              })}
+            </div>
           </div>}
 
-          {selectedAyah && surah && <aside className="quran-tafsir-panel" aria-live="polite">
-            <div className="quran-tafsir-heading"><div><span className="quran-small-label">{tafsir?.source ?? quranTafsirs.find(item => item.identifier === tafsirEdition)?.name}</span><h3>{surah.name} · {copy.verses} {localeFormatter(selectedAyah.numberInSurah)}</h3></div><button className="quran-icon-button" type="button" onClick={() => setSelectedAyah(null)} aria-label="Close tafsir"><X size={17} /></button></div>
+          {selectedAyah && <aside className="quran-tafsir-panel" aria-live="polite">
+            <div className="quran-tafsir-heading"><div><span className="quran-small-label">{tafsir?.source ?? quranTafsirs.find(item => item.identifier === tafsirEdition)?.name}</span><h3>{selectedAyah.surah?.name ?? currentSurahName} · {copy.verses} {localeFormatter(selectedAyah.numberInSurah)}</h3></div><button className="quran-icon-button" type="button" onClick={() => setSelectedAyah(null)} aria-label="Close tafsir"><X size={17} /></button></div>
             <p className="quran-tafsir-ayah" lang="ar" dir="rtl">{selectedAyah.text}</p>
             <p className="quran-tafsir-text">{tafsirLoading ? copy.loading : tafsir?.text ?? copy.noResults}</p>
-            <div className="quran-tafsir-actions"><button type="button" onClick={() => void copyAyah(selectedAyah, currentSurahName)}><Copy size={15} />{copy.copy}</button><button type="button" onClick={() => void toggleBookmark(selectedAyah)}><Bookmark size={15} />{copy.bookmark}</button></div>
+            {tafsir?.isExcerpt && <p className="quran-source-note">عرض مقتطف من النص؛ تابع التفسير كاملاً في المصدر.</p>}
+            {tafsir?.sourceUrl && <a className="quran-source-link" href={tafsir.sourceUrl} target="_blank" rel="noopener noreferrer">المصدر الأصلي: Quran.com</a>}
+            <div className="quran-tafsir-actions"><button type="button" onClick={() => void copyAyah(selectedAyah, selectedAyah.surah?.name ?? currentSurahName)}><Copy size={15} />{copy.copy}</button><button type="button" onClick={() => void toggleBookmark(selectedAyah, selectedAyah.surah?.number ?? surahNumber)}><Bookmark size={15} />{copy.bookmark}</button></div>
+            <div className="quran-ayah-note-form">
+              <label><span>مجموعة العلامة</span><input value={bookmarkCollection} maxLength={60} onChange={event => setBookmarkCollection(event.target.value)} /></label>
+              <label><span>ملاحظتي على الآية</span><textarea value={bookmarkNote} maxLength={1000} rows={3} onChange={event => setBookmarkNote(event.target.value)} placeholder="أضف فائدة أو ملاحظة شخصية" /></label>
+              <button className="quran-primary-button" type="button" onClick={() => void saveAyahNote()}>حفظ العلامة والملاحظة</button>
+            </div>
           </aside>}
         </section>
 
@@ -583,10 +775,13 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
           </article>
           <article className="quran-tool-card quran-bookmark-card">
             <SectionHeading icon={<Bookmark size={19} />} title={copy.bookmark} description={user ? `${account?.bookmarks.length ?? 0} · ${copy.stats}` : copy.signIn} compact />
-            {!user ? <a className="quran-secondary-button" href="/sign-in?next=%2Fquran">{copy.signIn}</a> : account?.bookmarks.length ? <div className="quran-saved-list">{account.bookmarks.slice(0, 6).map(item => {
-              const savedSurah = surahs?.find(entry => entry.number === item.surahNumber)
-              return <div className="quran-saved-row" key={item.id}><button type="button" onClick={() => openReference(item.surahNumber, item.ayahNumber)}><span>{savedSurah?.name ?? `Surah ${item.surahNumber}`}</span><small>{copy.verses} {localeFormatter(item.ayahNumber)}</small></button><button type="button" aria-label={copy.removeBookmark} onClick={() => void persist({ type: 'bookmark', id: item.id }, 'DELETE')}><X size={15} /></button></div>
-            })}</div> : <p className="quran-muted-copy">{copy.bookmark}</p>}
+            {!user ? <a className="quran-secondary-button" href="/sign-in?next=%2Fquran">{copy.signIn}</a> : account?.bookmarks.length ? <>
+              <label className="quran-collection-filter"><span>مجموعة العلامات</span><select value={bookmarkFilter} onChange={event => setBookmarkFilter(event.target.value)}><option value="all">كل المجموعات</option>{bookmarkCollections.map(collection => <option value={collection} key={collection}>{collection}</option>)}</select></label>
+              <div className="quran-saved-list">{filteredBookmarks.slice(0, 8).map(item => {
+                const savedSurah = surahs?.find(entry => entry.number === item.surahNumber)
+                return <div className="quran-saved-row" key={item.id}><button type="button" onClick={() => openReference(item.surahNumber, item.ayahNumber)}><span>{savedSurah?.name ?? `Surah ${item.surahNumber}`}</span><small>{copy.verses} {localeFormatter(item.ayahNumber)} · {item.collection}</small>{item.note && <p>{item.note}</p>}</button><button type="button" aria-label={copy.removeBookmark} onClick={() => void persist({ type: 'bookmark', id: item.id }, 'DELETE')}><X size={15} /></button></div>
+              })}{!filteredBookmarks.length && <p className="quran-muted-copy">لا توجد آيات في هذه المجموعة.</p>}</div>
+            </> : <p className="quran-muted-copy">{copy.bookmark}</p>}
             {favoriteSurahs.length > 0 && <div className="quran-favorite-surahs"><span className="quran-small-label">{copy.index}</span>{favoriteSurahs.map(item => {
               const number = Number(item.itemKey)
               const info = surahs?.find(entry => entry.number === number)
@@ -604,6 +799,27 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
             <SectionHeading icon={<BookOpen size={20} />} title={copy.sciences} description={copy.subtitle} compact />
             <div className="quran-science-list">{quranStudies.map((study, index) => <div key={study}><span>{String(index + 1).padStart(2, '0')}</span><strong>{study}</strong></div>)}</div>
           </article>
+        </section>
+        <QuranStudyLibrary />
+
+        <section className="quran-reflections-section" id="quran-reflections">
+          <SectionHeading icon={<Sparkles size={20} />} title="دفتر التدبر" description="دوّن ما تفتحه لك الآيات من معانٍ وفوائد شخصية." compact />
+          {!user ? <a className="quran-secondary-button" href="/sign-in?next=%2Fquran">سجّل الدخول لحفظ تدبرك ومزامنته</a> : <div className="quran-reflections-layout">
+            <form className="quran-reflection-form" onSubmit={submitReflection}>
+              <label><span>عنوان الوقفة</span><input value={reflectionTitle} maxLength={120} onChange={event => setReflectionTitle(event.target.value)} required placeholder="ما الذي لفت انتباهك؟" /></label>
+              <span className="quran-small-label">{selectedAyah ? `${selectedAyah.surah?.name ?? currentSurahName} · ${selectedAyah.numberInSurah}` : 'ستُربط الوقفة بالسورة الحالية'}</span>
+              <label><span>تأملاتك</span><textarea value={reflectionBody} maxLength={5000} rows={5} onChange={event => setReflectionBody(event.target.value)} required placeholder="اكتب الفائدة أو السؤال الذي تريد الرجوع إليه…" /></label>
+              <div className="quran-reflection-actions"><button className="quran-primary-button" type="submit">{editingReflectionId ? 'تحديث الوقفة' : 'حفظ الوقفة'}</button>{editingReflectionId && <button className="quran-secondary-button" type="button" onClick={() => { setEditingReflectionId(null); setReflectionTitle(''); setReflectionBody('') }}>إلغاء التعديل</button>}</div>
+            </form>
+            <div className="quran-reflection-list" aria-label="التدبرات المحفوظة">
+              {(account?.reflections ?? []).slice(0, 8).map(reflection => <article className="quran-reflection-entry" key={reflection.id}>
+                <button className="quran-reflection-reference" type="button" onClick={() => openReference(reflection.surahNumber, reflection.ayahNumber ?? 1)}>{surahs?.find(item => item.number === reflection.surahNumber)?.name ?? `Surah ${reflection.surahNumber}`}{reflection.ayahNumber ? ` · ${reflection.ayahNumber}` : ''}</button>
+                <h3>{reflection.title}</h3><p>{reflection.body}</p>
+                <div className="quran-reflection-actions"><button type="button" onClick={() => editReflection(reflection)}>تعديل</button><button type="button" onClick={() => void persist({ type: 'reflection', id: reflection.id }, 'DELETE')}>حذف</button></div>
+              </article>)}
+              {!account?.reflections.length && <p className="quran-muted-copy">لم تحفظ وقفات بعد. ابدأ بتدوين أول فائدة.</p>}
+            </div>
+          </div>}
         </section>
 
         <section className="quran-personal-grid" id="quran-journey">
@@ -640,7 +856,7 @@ export default function QuranExperience({ initialLocale, initialTheme, initialSu
           </article>
         </section>
 
-        <footer className="quran-footer"><a href="/">بصيرة</a><span>Quran text, translations, tafsir, and audio via <a href="https://alquran.cloud" target="_blank" rel="noopener noreferrer">Al Quran Cloud</a>.</span></footer>
+        <footer className="quran-footer"><a href="/">بصيرة</a><span>النص والروايات الصوتية من <a href="https://alquran.cloud" target="_blank" rel="noopener noreferrer">Al Quran Cloud</a>، والتفاسير من <a href="https://quran.com" target="_blank" rel="noopener noreferrer">Quran.com</a>.</span></footer>
       </div>
 
       <a className="quran-back-top" href="#quran-title" aria-label="Back to top"><ArrowUp size={19} /></a>
