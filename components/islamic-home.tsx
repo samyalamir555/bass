@@ -2,16 +2,16 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { authClient, useSession } from '@/lib/auth-client'
 import type { SiteLanguage } from '@/lib/language'
+import RamadanSky from '@/components/ramadan-sky'
 import { tasbeehPhrases } from '@/lib/tasbeeh'
 import {
   ArrowLeft, ArrowUp, BookOpen, Bookmark, Check, ChevronDown, CloudSun, Compass, Copy,
   CircleDot, CirclePlus, Globe2, HandHeart, Heart, Landmark, Library, LogIn, MapPin,
   Menu, MessageCircle, Mic2, Moon, Play, Search, Send, Sparkles, Sun, Sunrise,
-  ScrollText, Star, Sunset, UserRound, X,
+  Star, Sunset, UserRound, X,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -39,27 +39,27 @@ const languageOptions: { code: SiteLanguage; label: string; badge: string }[] = 
   { code: 'de', label: 'Deutsch', badge: 'DE' },
 ]
 const normalizeSearch = (value: string) => value.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').toLocaleLowerCase()
+const surahLabel = (name: string) => /^سورة(?:\s|$)/u.test(normalizeSearch(name)) ? name : `سورة ${name}`
 
 const categoryIcons: Record<string, LucideIcon> = {
   quran: BookOpen, adhkar: Moon, prayer: Landmark, duas: HandHeart, tasbeeh: CircleDot,
-  stories: Star, seerah: ScrollText, qibla: Compass, library: Library, podcasts: Mic2, contact: MessageCircle,
+  stories: Star, qibla: Compass, library: Library, podcasts: Mic2, contact: MessageCircle,
 }
 const sectionIcons: Record<string, LucideIcon> = {
   categories: Compass, quran: BookOpen, adhkar: Moon, prayer: Landmark, qibla: Compass,
-  tasbeeh: CircleDot, stories: Star, seerah: ScrollText, library: Library, scholars: BookOpen,
+  tasbeeh: CircleDot, stories: Star, library: Library, scholars: BookOpen,
   duas: HandHeart, podcasts: Mic2, favorites: Heart, contact: MessageCircle,
 }
 const prayerIcons: Record<string, LucideIcon> = {
   Fajr: Sunrise, Sunrise: Sunrise, Dhuhr: Sun, Asr: CloudSun, Maghrib: Sunset, Isha: Moon,
 }
 const categories = [
-  { icon: 'quran', title: 'القرآن الكريم', subtitle: 'اقرأ واستمع مع التفسير', href: '#quran' },
+  { icon: 'quran', title: 'القرآن الكريم', subtitle: 'اقرأ واستمع مع التفسير', href: '/quran' },
   { icon: 'adhkar', title: 'الأذكار', subtitle: 'أذكار الصباح والمساء', href: '#adhkar' },
   { icon: 'prayer', title: 'مواقيت الصلاة', subtitle: 'مواقيت دقيقة حسب مدينتك', href: '#prayer' },
   { icon: 'duas', title: 'الأدعية', subtitle: 'أدعية مأثورة من القرآن والسنة', href: '#duas' },
   { icon: 'tasbeeh', title: 'السبحة الإلكترونية', subtitle: 'عداد تسبيح بواجهة هادئة', href: '#tasbeeh' },
   { icon: 'stories', title: 'قصص الأنبياء', subtitle: 'كما وردت في القرآن الكريم', href: '#stories' },
-  { icon: 'seerah', title: 'السيرة النبوية', subtitle: 'محطات من حياة النبي ﷺ', href: '#seerah' },
   { icon: 'qibla', title: 'اتجاه القبلة', subtitle: 'حدد اتجاه القبلة بدقة', href: '#qibla' },
   { icon: 'library', title: 'الكتب والمؤلفون', subtitle: 'أمهات كتب التراث', href: '#library' },
   { icon: 'podcasts', title: 'البودكاست الإسلامي', subtitle: 'حلقات صوتية متنوعة', href: '#podcasts' },
@@ -73,13 +73,6 @@ const stories = [
   { name: 'يوسف', title: 'الصديق', text: 'قصة الصبر والعفة والعفو، كما قصّها القرآن في سورة يوسف.', ref: 'سورة يوسف' },
   { name: 'محمد ﷺ', title: 'خاتم الأنبياء', text: 'رحمة للعالمين، أرسله الله بالهدى ودين الحق.', ref: 'الأحزاب: 40' },
 ]
-const seerahEvents = [
-  { date: 'عام الفيل · 570م', title: 'المولد الشريف', text: 'وُلد النبي ﷺ في مكة المكرمة، ونشأ في رعاية جده عبد المطلب ثم عمه أبي طالب.' },
-  { date: '610م', title: 'نزول الوحي', text: 'نزل جبريل عليه السلام بأول آيات سورة العلق: «اقرأ باسم ربك الذي خلق».' },
-  { date: '622م', title: 'الهجرة إلى المدينة', text: 'هاجر النبي ﷺ مع أبي بكر الصديق إلى المدينة المنورة، وبدأ التأريخ الهجري.' },
-  { date: '630م', title: 'فتح مكة', text: 'دخل النبي ﷺ مكة فاتحًا وعفا عن أهلها، وقال: «اذهبوا فأنتم الطلقاء».' },
-  { date: '632م', title: 'حجة الوداع والوفاة', text: 'أدى النبي ﷺ حجته الأخيرة وألقى خطبة الوداع، ثم انتقل إلى الرفيق الأعلى.' },
-]
 const books = [
   { title: 'صحيح البخاري', author: 'الإمام محمد بن إسماعيل البخاري', category: 'الحديث الشريف', description: 'من أصح كتب الحديث النبوي، جمع فيه الإمام أحاديث صحيحة.' },
   { title: 'صحيح مسلم', author: 'الإمام مسلم بن الحجاج', category: 'الحديث الشريف', description: 'كتاب جامع للأحاديث النبوية الصحيحة، مرتب على الأبواب.' },
@@ -87,7 +80,6 @@ const books = [
   { title: 'تفسير ابن كثير', author: 'الحافظ ابن كثير الدمشقي', category: 'التفسير', description: 'من أشهر كتب تفسير القرآن بالمأثور.' },
   { title: 'الأربعون النووية', author: 'الإمام النووي', category: 'الحديث الشريف', description: 'أربعون حديثًا جامعة لأصول الدين ومقاصده.' },
   { title: 'الموطأ', author: 'الإمام مالك بن أنس', category: 'الحديث والفقه', description: 'من أمهات كتب الحديث والفقه الإسلامي.' },
-  { title: 'زاد المعاد', author: 'الإمام ابن قيم الجوزية', category: 'السيرة والفقه', description: 'هدي النبي ﷺ في عباداته ومعاملاته وسيرته.' },
 ]
 const scholars = [
   { name: 'الإمام أحمد الطيب', role: 'شيخ الأزهر الشريف', years: '2010 – الآن', bio: 'شيخ الجامع الأزهر ورئيس هيئة كبار العلماء، من دعاة الوسطية والحوار.' },
@@ -128,6 +120,10 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
   const [theme, setTheme] = useState(initialTheme)
   const [language, setLanguage] = useState<SiteLanguage>(initialLanguage)
   const [languageOpen, setLanguageOpen] = useState(false)
+  useEffect(() => {
+    document.documentElement.lang = language
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
+  }, [language])
   const copy = heroCopy[language]
   const { data: sessionData } = useSession()
   const user = sessionData?.user
@@ -177,7 +173,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
       .map(item => ({ label: item.category, detail: item.text, href: '#duas' }))
     const surahResults = (live?.surahs ?? [])
       .filter(item => normalizeSearch(`${item.name} ${item.englishName}`).includes(normalizedSearch))
-      .map(item => ({ label: `سورة ${item.name}`, detail: `${item.numberOfAyahs} آية`, href: '#quran' }))
+      .map(item => ({ label: surahLabel(item.name), detail: `${item.numberOfAyahs} آية`, href: '#quran' }))
     return [...categoryResults, ...bookResults, ...duaResults, ...surahResults].slice(0, 6)
   }, [normalizedSearch, live?.surahs])
   const nextPrayer = useMemo(() => {
@@ -285,6 +281,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
     setLanguage(next)
     setLanguageOpen(false)
     document.documentElement.lang = next
+    document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr'
     const cookieAttributes = window.location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax'
     document.cookie = `basseera-language=${next}; Path=/; Max-Age=31536000; ${cookieAttributes}`
   }
@@ -314,11 +311,13 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
 
   return (
     <main className="site-shell">
+      <RamadanSky />
       <header className="topbar">
-        <a className="brand" href="#home" aria-label="بصيرة - الصفحة الرئيسية"><span className="brand-word">بصيرة</span><Image className="brand-icon" src="/basseera-quran-mark.png" width={36} height={36} alt="" aria-hidden="true" priority /></a>
+        <a className="brand" href="#home" aria-label="بصيرة - الصفحة الرئيسية"><span className="brand-word">بصيرة</span></a>
         <button className="mobile-menu icon-button" aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <nav className={`nav-links ${menuOpen ? 'nav-open' : ''}`} aria-label="القائمة الرئيسية" dir={language === 'ar' ? 'rtl' : 'ltr'}>
           <a href="#home" onClick={() => setMenuOpen(false)}>{copy.home}</a>
+          <a href="/quran" onClick={() => setMenuOpen(false)}>{copy.quran}</a>
           <a href="#contact" onClick={() => setMenuOpen(false)}>{copy.contact}</a>
           <a href="#about" onClick={() => setMenuOpen(false)}>{copy.about}</a>
         </nav>
@@ -358,10 +357,10 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
 
       <section className="section quran-section" id="quran">
         <SectionTitle icon="quran" title="القرآن الكريم" subtitle="اقرأ واستمع — اختر السورة والقارئ" />
-        <div className="quran-selectors"><label>السورة<select value={surahNumber} onChange={event => { setSurahNumber(Number(event.target.value)); setSelectedVerse(null) }}>{live?.surahs?.map(item => <option key={item.number} value={item.number}>{item.number}. سورة {item.name}</option>) || <option value={1}>١. سورة الفاتحة</option>}</select></label><label>القارئ<select value={reciter} onChange={event => setReciter(event.target.value)}><option value="ar.alafasy">مشاري راشد العفاسي</option><option value="ar.abdurrahmaansudais">عبدالرحمن السديس</option></select></label></div>
-        <div className="surah-meta"><strong>{surah ? `سورة ${surah.name}` : 'سورة الفاتحة'}</strong><span>·</span><span>{surah?.ayahs.length ?? 7} آية</span><span>·</span><span>{live?.surahs?.[surahNumber - 1]?.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}</span></div>
-        <article className="quran-card"><div className="quran-card-head"><span>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span><span>اضغط على أي آية لعرض التفسير</span></div><div className="ayah-text" lang="ar">{surah?.ayahs.map(ayah => <button type="button" className={`ayah-choice ${selectedVerse?.number === ayah.number ? 'ayah-selected' : ''}`} aria-label={`عرض تفسير الآية ${ayah.numberInSurah}`} key={ayah.numberInSurah} onClick={() => setSelectedVerse(ayah)}>{ayah.text}<span className="ayah-number">۞ {ayah.numberInSurah}</span>{' '}</button>) ?? <p className="loading-text">جارٍ تحميل نص السورة من المصدر القرآني...</p>}</div><div className="quran-audio"><audio controls preload="none" src={`https://cdn.islamic.network/quran/audio-surah/128/${reciter}/${surahNumber}.mp3`} aria-label={`تلاوة سورة ${surah?.name ?? 'الفاتحة'} بصوت ${reciter === 'ar.alafasy' ? 'مشاري العفاسي' : 'عبدالرحمن السديس'}`} /><span>{reciter === 'ar.alafasy' ? 'تلاوة مشاري راشد العفاسي' : 'تلاوة عبدالرحمن السديس'}</span></div></article>
-        {selectedVerse && <aside className="tafsir-card" aria-live="polite"><div className="tafsir-head"><div><span className="small-tag">{tafsir?.source ?? 'التفسير الميسر'}</span><h3>سورة {surah?.name} · الآية {selectedVerse.numberInSurah}</h3></div><button className="icon-button" aria-label="إغلاق التفسير" onClick={() => setSelectedVerse(null)}><X size={17} /></button></div><p className="tafsir-verse">{selectedVerse.text}</p><p className="tafsir-content">{tafsirLoading ? 'جارٍ تحميل التفسير...' : tafsir?.text ?? 'تعذر تحميل التفسير الآن.'}</p><div className="tafsir-actions"><button className="button button-outline" onClick={() => copyText(selectedVerse.text)}><Copy size={15} /> نسخ الآية</button></div></aside>}
+        <div className="quran-selectors"><label>السورة<select value={surahNumber} onChange={event => { setSurahNumber(Number(event.target.value)); setSelectedVerse(null) }}>{live?.surahs?.map(item => <option key={item.number} value={item.number}>{item.number}. {surahLabel(item.name)}</option>) || <option value={1}>١. سورة الفاتحة</option>}</select></label><label>القارئ<select value={reciter} onChange={event => setReciter(event.target.value)}><option value="ar.alafasy">مشاري راشد العفاسي</option><option value="ar.abdurrahmaansudais">عبدالرحمن السديس</option></select></label></div>
+        <div className="surah-meta"><strong>{surah ? surahLabel(surah.name) : 'سورة الفاتحة'}</strong><span>·</span><span>{surah?.ayahs.length ?? 7} آية</span><span>·</span><span>{live?.surahs?.[surahNumber - 1]?.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}</span></div>
+        <article className="quran-card"><div className="quran-card-head"><span>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span><span>استخدم زر التفسير بجوار كل آية</span></div><div className="ayah-text" lang="ar">{surah?.ayahs.map(ayah => <span className="ayah-unit" key={ayah.numberInSurah}><button type="button" className={`ayah-choice ${selectedVerse?.number === ayah.number ? 'ayah-selected' : ''}`} aria-label={`قراءة الآية ${ayah.numberInSurah}`} onClick={() => setSelectedVerse(ayah)}>{ayah.text}<span className="ayah-number">۞ {ayah.numberInSurah}</span></button><button type="button" className="ayah-tafsir-trigger" aria-label={`عرض تفسير الآية ${ayah.numberInSurah}`} onClick={() => setSelectedVerse(ayah)}><BookOpen size={14} aria-hidden="true" /><span>التفسير</span></button>{' '}</span>) ?? <p className="loading-text">جارٍ تحميل نص السورة من المصدر القرآني...</p>}</div><div className="quran-audio"><audio controls preload="none" src={`https://cdn.islamic.network/quran/audio-surah/128/${reciter}/${surahNumber}.mp3`} aria-label={`تلاوة ${surah ? surahLabel(surah.name) : 'سورة الفاتحة'} بصوت ${reciter === 'ar.alafasy' ? 'مشاري العفاسي' : 'عبدالرحمن السديس'}`} /><span>{reciter === 'ar.alafasy' ? 'تلاوة مشاري راشد العفاسي' : 'تلاوة عبدالرحمن السديس'}</span></div></article>
+        {selectedVerse && <aside className="tafsir-card" aria-live="polite"><div className="tafsir-head"><div><span className="small-tag">{tafsir?.source ?? 'التفسير الميسر'}</span><h3>{surah ? surahLabel(surah.name) : 'سورة الفاتحة'} · الآية {selectedVerse.numberInSurah}</h3></div><button className="icon-button" aria-label="إغلاق التفسير" onClick={() => setSelectedVerse(null)}><X size={17} /></button></div><p className="tafsir-verse">{selectedVerse.text}</p><p className="tafsir-content">{tafsirLoading ? 'جارٍ تحميل التفسير...' : tafsir?.text ?? 'تعذر تحميل التفسير الآن.'}</p><div className="tafsir-actions"><button className="button button-outline" onClick={() => copyText(selectedVerse.text)}><Copy size={15} /> نسخ الآية</button></div></aside>}
       </section>
 
       <section className="section adhkar-section" id="adhkar">
@@ -395,12 +394,6 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
         {filteredStories.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في قصص الأنبياء.</p>}
       </section>
 
-      <section className="section seerah-section" id="seerah">
-        <SectionTitle icon="seerah" title="السيرة النبوية" subtitle="محطات من حياة النبي ﷺ من المولد إلى الوفاة" />
-        <div className="seerah-banner"><Moon size={27} /><h3>السيرة النبوية الشريفة</h3><p>سيرةٌ نتعلّم منها الرحمة والصبر وحسن الخلق</p><div className="stat-row"><span><strong>29</strong><small>محطة تاريخية</small></span><span><strong>63</strong><small>عامًا من العطاء</small></span><span><strong>23</strong><small>عامًا من الوحي</small></span></div></div>
-        <div className="timeline">{seerahEvents.map((item, index) => <article className={`timeline-item ${index % 2 ? 'timeline-left' : ''}`} key={item.title}><span className="timeline-dot">{index + 1}</span><div className="timeline-card"><span className="small-tag">{item.date}</span><h3>{item.title}</h3><p>{item.text}</p></div></article>)}</div>
-      </section>
-
       <section className="section library-section" id="library"><SectionTitle icon="library" title="الكتب الإسلامية" subtitle="أمهات كتب التراث الإسلامي" />{search && <p className="search-summary">نتائج البحث عن «{search}» · {filteredBooks.length} كتاب</p>}<div className="book-grid">{filteredBooks.map(book => <article className="book-card" key={book.title}><button className={`bookmark-button ${saved.includes(book.title) ? 'is-saved' : ''}`} aria-label={`${saved.includes(book.title) ? 'إزالة' : 'حفظ'} ${book.title}`} onClick={() => toggleSaved(book.title)}><Bookmark size={18} fill={saved.includes(book.title) ? 'currentColor' : 'none'} /></button><span className="book-icon"><BookOpen className="icon-green" size={24} /></span><div><span className="small-tag">{book.category}</span><h3>{book.title}</h3><strong>{book.author}</strong><p>{book.description}</p></div></article>)}</div>{filteredBooks.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في المكتبة.</p>}</section>
 
       <section className="section scholars-section"><SectionTitle icon="scholars" title="علماء الأزهر" subtitle="شيوخ وعلماء الأزهر الشريف عبر العصور" /><div className="scholar-grid">{scholars.map(scholar => <article className="scholar-card" key={scholar.name}><span className="initials">{scholar.name.slice(0, 1)}</span><div><h3>{scholar.name}</h3><span className="scholar-years">{scholar.role} · {scholar.years}</span><p>{scholar.bio}</p><button className="text-link" onClick={() => notify(`نبذة تعريفية: ${scholar.bio}`)}>عرض نبذة العالم <ArrowLeft size={14} /></button></div></article>)}</div></section>
@@ -413,7 +406,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
 
       <section className="section contact-section" id="contact"><SectionTitle icon="contact" title="تواصل معنا" subtitle="اكتب رسالتك أو اقتراحك" /><div className="contact-wrap"><div className="contact-intro"><MessageCircle size={28} /><h3>يسعدنا سماع رأيك</h3><p>يُحفظ اقتراحك في قاعدة البيانات، ويمكنك بعد ذلك مشاركته عبر واتساب.</p><span>نراجع ملاحظاتكم لتحسين المحتوى والتجربة.</span></div><form className="contact-form" onSubmit={submitSuggestion}><label>نوع الرسالة<select value={category} onChange={event => setCategory(event.target.value)}>{categoriesList.map(value => <option key={value}>{value}</option>)}</select></label><label>رسالتك<textarea value={message} onChange={event => { setMessage(event.target.value); setWhatsappShareUrl('') }} required minLength={5} maxLength={2000} placeholder="اكتب اقتراحك أو ملاحظتك هنا..." /></label><div className="form-bottom"><span>{message.length} / 2000 حرف</span><button className="button button-gold" type="submit" disabled={sending || message.trim().length < 5}>{sending ? 'جارٍ الحفظ...' : 'إرسال عبر واتساب'} <Send size={16} /></button></div><span className="form-note">بإرسال الرسالة، تُحفظ في قاعدة بيانات بصيرة وتُفتح مشاركة واتساب.</span>{whatsappShareUrl && <a className="whatsapp-share-link" href={whatsappShareUrl} target="_blank" rel="noopener noreferrer">فتح مشاركة واتساب</a>}</form></div></section>
 
-      <footer className="footer" id="about"><a href="#home" className="brand"><span className="brand-word">بصيرة</span><Image className="brand-icon" src="/basseera-quran-mark.png" width={30} height={30} alt="" aria-hidden="true" /></a><p>منصة للمحتوى الإسلامي الموثوق · نفع الله بها</p><div className="footer-links">{categories.slice(0, 6).map(item => <a href={item.href} key={item.title}>{item.title}</a>)}</div><span className="copyright">© 2026 منصة بصيرة · جميع الحقوق محفوظة</span></footer>
+      <footer className="footer" id="about"><a href="#home" className="brand"><span className="brand-word">بصيرة</span></a><p>منصة للمحتوى الإسلامي الموثوق · نفع الله بها</p><div className="footer-links">{categories.slice(0, 6).map(item => <a href={item.href} key={item.title}>{item.title}</a>)}</div><span className="copyright">© 2026 منصة بصيرة · جميع الحقوق محفوظة</span></footer>
       <a className="back-top" href="#home" aria-label="العودة إلى الأعلى"><ArrowUp size={21} /></a>
       {toast && <div className="toast" role="status"><Check size={16} />{toast}</div>}
     </main>

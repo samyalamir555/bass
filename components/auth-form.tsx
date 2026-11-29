@@ -7,6 +7,7 @@ import { LoaderCircle, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import type { SiteLanguage } from '@/lib/language'
 import AuthNavbar from '@/components/auth-navbar'
+import RamadanSky from '@/components/ramadan-sky'
 
 type AuthFormProps = { mode: 'sign-in' | 'sign-up'; next?: string; initialTheme: 'light' | 'dark'; initialLanguage: SiteLanguage }
 
@@ -43,6 +44,7 @@ export default function AuthForm({ mode, next, initialTheme, initialLanguage }: 
 
   return (
     <main className="auth-page" dir="rtl">
+      <RamadanSky />
       <AuthNavbar initialTheme={initialTheme} initialLanguage={initialLanguage} mode={mode} />
       <section className="auth-card" id="auth-card">
         <div className="auth-ornament" aria-hidden="true"><LockKeyhole className="icon-gold" size={25} /></div>
