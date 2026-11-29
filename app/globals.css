@@ -234,8 +234,12 @@ html[data-theme='dark'] .hero-search > button { background: var(--surface-raised
 .quran-card-head { display: flex; min-height: 47px; align-items: center; justify-content: space-between; gap: 15px; padding: 10px 18px; border-bottom: 1px solid var(--green-border); background: var(--surface-raised); color: var(--gold-muted); font-size: 11px; }
 .quran-card-head > span:first-child { font-family: 'Amiri', serif; font-size: 17px; }
 .ayah-text { min-height: 170px; padding: 26px 35px; color: var(--foreground); font-family: 'Amiri', serif; font-size: clamp(22px, 2.5vw, 32px); line-height: 2.3; text-align: justify; }
+.ayah-unit { display: inline; }
 .ayah-choice { display: inline; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; line-height: inherit; text-align: inherit; }
 .ayah-choice:hover, .ayah-selected { color: var(--gold-light); }
+.ayah-tafsir-trigger { display: inline-flex; align-items: center; gap: 4px; margin: 0 3px; padding: 3px 8px; vertical-align: middle; border: 1px solid var(--green-border); border-radius: 999px; background: var(--surface-raised); color: var(--gold-light); cursor: pointer; font-family: 'Noto Sans Arabic', sans-serif; font-size: 11px; line-height: 1.4; white-space: nowrap; }
+.ayah-tafsir-trigger:hover { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--surface-raised)); }
+.ayah-choice:focus-visible, .ayah-tafsir-trigger:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
 .ayah-number { display: inline-block; padding: 0 7px; color: var(--gold); font-family: 'Noto Sans Arabic', sans-serif; font-size: 13px; }
 .tafsir-card { max-width: 1020px; margin: 14px auto 0; padding: 18px 22px; border: 1px solid var(--green-border); border-radius: 18px; background: var(--card-surface); }
 .tafsir-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -455,6 +459,7 @@ html[data-theme='dark'] .auth-page { background-image: linear-gradient(180deg, r
   .quran-selectors { grid-template-columns: 1fr; padding: 13px; }
   .quran-card-head { align-items: flex-start; flex-direction: column; gap: 2px; }
   .ayah-text { min-height: 160px; padding: 20px 17px; font-size: 24px; line-height: 2.15; }
+  .ayah-tafsir-trigger { gap: 3px; margin-inline: 2px; padding: 3px 6px; font-size: 10px; }
   .quran-audio { align-items: flex-start; flex-direction: column; }
   .quran-audio audio { width: 100%; }
   .dhikr-chips { gap: 6px; }
